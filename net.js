@@ -326,7 +326,8 @@
         if (bonus > 0) { nt.addScore(bonus); nt.hp = nt.maxHp; }
         tanks.push(nt);
         remotes.set(cid, { tank: nt, name, admin: r ? !!r.admin : false, lastScore: r ? r.lastScore : 0, born: tick, view: r ? r.view : null });
-        toClient(cid, { t: 'welcome', id: nt.id, classes: exportClasses(), bodies: exportBodies(), uncapped: SETTINGS.uncapped, shapes: SHAPE_T, enemies: ENEMY_T, mode: MATCH.mode, adm: r ? !!r.admin : false });
+        if (m.v !== GAME_VERSION) msg(`${name || 'Um jogador'} está com outra versão do jogo (${m.v ? 'v' + m.v : 'antiga'}; a sua é v${GAME_VERSION}) — peça para ele recarregar a página`, '#e8cf5c');
+        toClient(cid, { t: 'welcome', v: GAME_VERSION, id: nt.id, classes: exportClasses(), bodies: exportBodies(), uncapped: SETTINGS.uncapped, shapes: SHAPE_T, enemies: ENEMY_T, mode: MATCH.mode, adm: r ? !!r.admin : false });
         msg((name || 'Tanque sem nome') + ' entrou na partida', '#62dc95');
         updateBadge();
         break;
@@ -463,7 +464,7 @@
       player = null;
     }
     myName = nick();
-    ws.send(JSON.stringify({ t: 'join', name: myName, again: !!again }));
+    ws.send(JSON.stringify({ t: 'join', name: myName, again: !!again, v: GAME_VERSION }));
     setStatus('Entrando…');
   }
   function clientHandle(m) {
@@ -487,6 +488,7 @@
       document.getElementById('menu').classList.add('hidden');
       document.getElementById('death').classList.add('hidden');
       msg('Conectado à partida online!', '#62dc95');
+      if (m.v !== GAME_VERSION) msg(`O host está com outra versão do jogo (${m.v ? 'v' + m.v : 'antiga'}; a sua é v${GAME_VERSION}). Se algo estranhar, recarreguem a página.`, '#e8cf5c');
     }
     else if (m.t === 'dead') {
       if (!player) return;

@@ -3,6 +3,14 @@
    POLYTANK ARENA — jogo de tanques em arena (JS puro, canvas)
    ========================================================= */
 
+// ---------- Versão do jogo ----------
+// MAIOR.MENOR.CORREÇÃO — ao publicar uma atualização, suba:
+//   CORREÇÃO (1.0.0 → 1.0.1) para consertos e ajustes pequenos;
+//   MENOR    (1.0.1 → 1.1.0) para novidades (tanques, inimigos, recursos);
+//   MAIOR    (1.1.0 → 2.0.0) para mudanças grandes que quebram saves ou o online entre versões.
+const GAME_VERSION = '1.0.0';
+{ const el = document.getElementById('version'); if (el) el.textContent = 'v' + GAME_VERSION; }
+
 // ---------- Canvas ----------
 const cvs = document.getElementById('game');
 let ctx = cvs.getContext('2d'); // 'let' para o editor poder desenhar na prévia

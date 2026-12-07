@@ -17,6 +17,8 @@
   h1{margin:0 0 4px;font-size:52px;letter-spacing:3px;color:#3db4e6;text-shadow:0 4px 0 #1d5d78}
   h1 span{color:#ee6b5a;font-size:26px;text-shadow:0 3px 0 #7a2f26}
   .sub{opacity:.7;margin-bottom:18px}
+  .version{position:absolute;right:14px;bottom:10px;font-size:12px;opacity:.45;letter-spacing:1px}
+  .panel{position:relative}
   input{font-size:20px;padding:10px 14px;border-radius:8px;border:3px solid #2f3a52;background:#141923;color:#fff;outline:none;width:240px;text-align:center}
   input:focus{border-color:#3db4e6}
   button{font-size:20px;font-weight:bold;padding:10px 28px;margin-left:8px;border:none;border-radius:8px;background:#62dc95;color:#123;cursor:pointer;box-shadow:0 4px 0 #2f8a58}
@@ -54,6 +56,7 @@
   <div class="panel">
     <h1>POLYTANK<span>.arena</span></h1>
     <div class="sub">Destrua polígonos, suba de nível, evolua seu tanque.</div>
+    <div id="version" class="version"></div>
     <input id="nick" maxlength="16" placeholder="Seu nome" autofocus>
     <button id="play">JOGAR</button>
     <br><label class="opt"><input type="checkbox" id="botsOn" checked> Bots na partida</label>
