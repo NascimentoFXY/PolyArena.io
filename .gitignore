@@ -1,0 +1,6 @@
+# cópias locais de segurança dos saves (ficam só no seu computador)
+backups-saves/
+dados-salvos.js.bak
+*.tmp
+# configurações locais do Claude Code
+.claude/

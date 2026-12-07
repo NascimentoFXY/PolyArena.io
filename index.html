@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#141923">
+<title>Polytank Arena</title>
+<style>
+  html,body{margin:0;padding:0;overflow:hidden;background:#141923;font-family:"Segoe UI",Ubuntu,sans-serif;user-select:none}
+  canvas{display:block;cursor:crosshair;touch-action:none}
+  html,body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
+  .overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(10,14,22,.55);backdrop-filter:blur(2px);z-index:5}
+  .hidden{display:none}
+  .panel{background:#1f2636;border:3px solid #2f3a52;border-radius:14px;padding:28px 34px;text-align:center;color:#dfe6f2;min-width:340px;box-shadow:0 10px 40px #0008}
+  h1{margin:0 0 4px;font-size:52px;letter-spacing:3px;color:#3db4e6;text-shadow:0 4px 0 #1d5d78}
+  h1 span{color:#ee6b5a;font-size:26px;text-shadow:0 3px 0 #7a2f26}
+  .sub{opacity:.7;margin-bottom:18px}
+  input{font-size:20px;padding:10px 14px;border-radius:8px;border:3px solid #2f3a52;background:#141923;color:#fff;outline:none;width:240px;text-align:center}
+  input:focus{border-color:#3db4e6}
+  button{font-size:20px;font-weight:bold;padding:10px 28px;margin-left:8px;border:none;border-radius:8px;background:#62dc95;color:#123;cursor:pointer;box-shadow:0 4px 0 #2f8a58}
+  button:hover{filter:brightness(1.1)}
+  button:active{transform:translateY(3px);box-shadow:0 1px 0 #2f8a58}
+  .help{margin-top:20px;font-size:14px;line-height:1.7;opacity:.8;text-align:left;display:inline-block}
+  .opt{display:inline-block;margin-top:12px;font-size:16px;cursor:pointer}
+  .opt input{width:auto;transform:scale(1.3);margin-right:6px;vertical-align:middle}
+  kbd{background:#141923;border:1px solid #3a4660;border-radius:4px;padding:1px 6px;font-family:inherit}
+  button.alt{background:#2f3a52;color:#dfe6f2;box-shadow:0 4px 0 #1a2233;font-size:16px;margin-top:14px}
+  #death h2{margin:0 0 10px;font-size:34px;color:#ee6b5a}
+  #deathStats{font-size:18px;line-height:1.8;margin-bottom:18px}
+  .touch-tip{display:none;margin-top:14px;font-size:14px;line-height:1.6;opacity:.85}
+  /* celular */
+  body.touch .help{display:none}
+  body.touch .touch-tip{display:block}
+  .overlay{overflow:auto}
+  @media (max-width:760px),(max-height:520px){
+    .panel{padding:14px 16px;min-width:0;width:min(92vw,520px);box-sizing:border-box;max-height:94vh;overflow:auto;margin:auto}
+    h1{font-size:34px;letter-spacing:2px}
+    h1 span{font-size:18px}
+    .sub{margin-bottom:10px;font-size:14px}
+    input{width:100%;box-sizing:border-box;margin-bottom:8px;font-size:18px}
+    button{font-size:17px;padding:10px 18px;margin:4px}
+    button.alt{font-size:14px;margin-top:8px}
+    #death h2{font-size:26px}
+    #deathStats{font-size:15px}
+  }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="menu" class="overlay">
+  <div class="panel">
+    <h1>POLYTANK<span>.arena</span></h1>
+    <div class="sub">Destrua polígonos, suba de nível, evolua seu tanque.</div>
+    <input id="nick" maxlength="16" placeholder="Seu nome" autofocus>
+    <button id="play">JOGAR</button>
+    <br><label class="opt"><input type="checkbox" id="botsOn" checked> Bots na partida</label>
+    <br><button class="alt" id="openEditor">Editor de Tanques</button>
+    <br>
+    <div class="help">
+      <kbd>W A S D</kbd> / setas — mover &nbsp; · &nbsp; <kbd>Mouse</kbd> — mirar<br>
+      <kbd>Clique</kbd> / <kbd>Espaço</kbd> — atirar &nbsp; · &nbsp; <kbd>Botão direito</kbd> — repelir drones<br>
+      <kbd>E</kbd> — tiro automático &nbsp; · &nbsp; <kbd>C</kbd> — giro automático<br>
+      <kbd>1</kbd>–<kbd>8</kbd> — melhorar atributos &nbsp; · &nbsp; <kbd>M</kbd>+<kbd>1</kbd>–<kbd>8</kbd> — liga/desliga atributo automático (<kbd>M</kbd>+<kbd>0</kbd> desliga todos) &nbsp; · &nbsp; Evoluções nos níveis 15, 30 e 45<br>
+      <kbd>T</kbd> — editor de tanques e corpos &nbsp; · &nbsp; <kbd>P</kbd> — configurar partida &nbsp; · &nbsp; <kbd>G</kbd> — gerador de tanques &nbsp; · &nbsp; <kbd>I</kbd> — editor de inimigos<br>
+      <kbd>K</kbd> — subir de nível (teste; <kbd>Shift</kbd>+<kbd>K</kbd> = 5) &nbsp; · &nbsp; <kbd>O</kbd> — autodestruição
+    </div>
+    <div class="touch-tip">📱 <b>Celular:</b> deite o celular. Dedo na <b>esquerda</b> move,
+      dedo na <b>direita</b> mira e atira. Toque em “☰ Menu” para tela cheia e outras opções.</div>
+  </div>
+</div>
+
+<div id="death" class="overlay hidden">
+  <div class="panel">
+    <h2>Você foi destruído!</h2>
+    <div id="deathStats"></div>
+    <button id="again">JOGAR NOVAMENTE</button>
+    <button class="alt" id="openEditor2">Editor de Tanques</button>
+  </div>
+</div>
+
+<script src="dados-salvos.js"></script>  <!-- tanques/configurações salvos (criado pelo server.py; pode não existir) -->
+<script src="game.js"></script>
+<script src="editor.js"></script>
+<script src="match.js"></script>
+<script src="enemies.js"></script>
+<script src="generator.js"></script>
+<script src="mobile.js"></script>
+<script src="net.js"></script>
+</body>
+</html>
