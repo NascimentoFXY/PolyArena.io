@@ -19,6 +19,15 @@
   const P2P = /\.github\.io$/i.test(location.hostname) || !!ROOM || PARAMS.has('p2p');
   const PEER_PREFIX = 'polytank-arena-sala-';
   const PEERJS_URLS = ['https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js', 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'];
+  // Servidores que ajudam os navegadores a se conectarem direto (STUN, gratuitos).
+  // Redes muito fechadas (4G, CGNAT de operadora) precisam de um servidor de RETRANSMISSÃO (TURN):
+  // para ter um, adicione aqui { urls: 'turn:...', username: '...', credential: '...' }.
+  // (os TURN gratuitos que vinham no PeerJS foram desativados)
+  const ICE_SERVERS = [
+    { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun2.l.google.com:19302'] },
+    { urls: 'stun:stun.cloudflare.com:3478' },
+  ];
+  const JOIN_TIMEOUT = 15000;   // ms esperando a conexão com o host antes de desistir e avisar
 
   // ---------- interface no menu ----------
   const st = document.createElement('style');
@@ -145,7 +154,7 @@
       if (role) return;
       role = 'host';
       const code = newCode();
-      peer = new Peer(PEER_PREFIX + code, { debug: 0 });
+      peer = new Peer(PEER_PREFIX + code, { debug: 0, config: { iceServers: ICE_SERVERS } });
       peer.on('open', () => { T.room = code; emit('#hosted ' + JSON.stringify([roomLink(code)])); });
       peer.on('error', e => {
         if (e.type === 'unavailable-id') { role = ''; peer.destroy(); host(); }   // código já usado: sorteia outro
@@ -162,17 +171,23 @@
     }
     function join() {
       role = 'client';
-      peer = new Peer({ debug: 0 });
+      peer = new Peer({ debug: 0, config: { iceServers: ICE_SERVERS } });
+      let done = false;
+      const fail = text => { if (done) return; done = true; clearTimeout(timer); alert(text); leaveReload(); };
+      // sem resposta: em vez de carregar para sempre, explica o que houve
+      const timer = setTimeout(() => fail(hostConn
+        ? `Não deu para conectar ao host da sala ${ROOM}.\n\nA sala existe, mas a rede de um de vocês bloqueia a conexão direta entre navegadores (comum em 4G/dados móveis e em algumas operadoras). Tente outra rede (ex.: Wi‑Fi em vez de 4G) ou que outra pessoa crie a sala.`
+        : 'O serviço que encontra as salas não respondeu. Verifique a internet e tente de novo.'), JOIN_TIMEOUT);
       peer.on('open', () => {
         hostConn = peer.connect(PEER_PREFIX + ROOM, { serialization: 'raw', reliable: true });
-        hostConn.on('open', () => { for (const q of queue) sendText(hostConn, q); queue = []; });
+        hostConn.on('open', () => { done = true; clearTimeout(timer); for (const q of queue) sendText(hostConn, q); queue = []; });
         onText(hostConn, text => emit(text));
-        hostConn.on('close', () => emit('#hostleft'));
+        hostConn.on('close', () => { if (done) emit('#hostleft'); });
+        msg('Conectando ao host da sala ' + ROOM + '…', '#e8cf5c');
       });
-      peer.on('error', e => {
-        alert(e.type === 'peer-unavailable' ? `A sala ${ROOM} não existe mais (o host fechou o jogo ou o link está errado).` : 'Não foi possível conectar à sala (' + (e.type || e) + ').');
-        leaveReload();
-      });
+      peer.on('error', e => fail(e.type === 'peer-unavailable'
+        ? `A sala ${ROOM} não existe mais (o host fechou o jogo ou o link está errado).`
+        : 'Não foi possível conectar à sala (' + (e.type || e) + ').'));
     }
     T.send = text => {
       if (text[0] === '#') {
