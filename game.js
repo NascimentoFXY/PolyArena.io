@@ -86,7 +86,9 @@ const inNest = (x, y) => Math.abs(x - WORLD / 2) < NEST && Math.abs(y - WORLD / 
 const ARENA_CFG = {
   req: i => 15 + 15 * i,                                   // nível para atravessar a barreira (30, 45, 60, 75…)
   size: i => WORLD * Math.min(2, 1 + 0.1 * i),             // lado da arena (cresce até 2× a principal)
-  xp: i => +(1 + 0.5 * i).toFixed(2),                      // XP das formas (×)
+  // XP: cada arena dá xpGrowth × o XP da anterior (1.30 = +30%): principal 1× · Arena 1 = 1,3× · Arena 2 ≈ 1,69× · Arena 5 ≈ 3,7× · Arena 10 ≈ 13,8×
+  xpGrowth: 1.30,
+  xp: i => +Math.pow(ARENA_CFG.xpGrowth, i).toFixed(2),    // XP das formas (×)
   hp: i => +(1 + 0.6 * i + 0.08 * i * i).toFixed(2),       // vida das formas (×)
   shapes: 0.6,                                             // densidade de formas (× a da arena principal)
   bots: i => 3,                                            // tanques-bot na arena
@@ -95,7 +97,7 @@ const ARENA_CFG = {
   enemyDmg: i => 1 + 0.35 * (i - 1) + 0.04 * (i - 1) ** 2, // dano: ao encostar e dos tiros
   enemySize: i => Math.min(2.5, 1 + 0.08 * (i - 1)),       // tamanho (Arena 6 = 1,4×; para em 2,5×)
   enemySpeed: i => Math.min(1.4, 1 + 0.03 * (i - 1)),      // velocidade de movimento
-  enemyXp: i => +(1 + 0.5 * i).toFixed(2),                 // XP ao destruir
+  enemyXp: i => +Math.pow(ARENA_CFG.xpGrowth, i).toFixed(2), // XP ao destruir (mesmo crescimento das formas: +30% por arena)
   enemyAggro: i => Math.min(2.5, 1 + 0.1 * (i - 1)),       // distância em que notam um tanque (arenas fundas = mais atentos)
   enemies: i => Math.round(20 + 8 * i),                    // inimigos espalhados pela arena ao mesmo tempo
   // raros ficam mais comuns: o peso usado no sorteio é w ^ rarePow (1 = igual ao editor; quanto menor, mais os pesos
@@ -1507,11 +1509,8 @@ function tankUpdate(t) {
       : `Barreira da ${blocked.name}: precisa do nível ${blocked.req} (você está no ${t.level})`, '#ee6b5a');
   }
   const nz = zoneIdAt(t.x);
-  if (nz !== t.zid) {   // mudou de arena
-    if (t.zid !== undefined && !t.isBot) {
-      const Z = ZONES[nz]; Z.lastHuman = tick;
-      notify(t, nz ? `Bem-vindo à ${Z.name}! Formas ${Z.xp}× XP · inimigos com ${Z.e.hp.toFixed(1)}× vida e ${Z.e.size.toFixed(2)}× tamanho` : 'De volta à Arena principal', Z.portal);
-    }
+  if (nz !== t.zid) {   // mudou de arena (sem aviso na tela)
+    if (t.zid !== undefined && !t.isBot) ZONES[nz].lastHuman = tick;
     t.zid = nz;
   }
   updateGuns(t);
@@ -1854,9 +1853,7 @@ function teleport(t, P) {
   } else p = randomSpawn(P.to);
   t.x = p.x; t.y = p.y; t.vx = t.vy = t.kvx = t.kvy = t.rpx = t.rpy = 0; t.prot = Math.max(t.prot, 180);
   for (const b of bullets) if (b.owner === t && b.type === 'drone') b.dead = true;
-  const Z = ZONES[P.to];
-  if (P.to) { Z.lastHuman = tick; notify(t, `Bem-vindo à ${Z.name}! Formas dão ${Z.xp}× XP`, Z.portal); }
-  else notify(t, 'De volta à Arena principal', '#9fe7b5');
+  if (P.to) ZONES[P.to].lastHuman = tick;
 }
 
 // ---------- Mensagens ----------
