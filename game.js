@@ -8,7 +8,7 @@
 //   CORREÇÃO (1.0.0 → 1.0.1) para consertos e ajustes pequenos;
 //   MENOR    (1.0.1 → 1.1.0) para novidades (tanques, inimigos, recursos);
 //   MAIOR    (1.1.0 → 2.0.0) para mudanças grandes que quebram saves ou o online entre versões.
-const GAME_VERSION = '1.0.0';
+const GAME_VERSION = '1.1.0';
 { const el = document.getElementById('version'); if (el) el.textContent = 'v' + GAME_VERSION; }
 
 // ---------- Canvas ----------
@@ -1286,6 +1286,18 @@ function gainLevels(t, n) {
   if (target <= t.level) { notify(t, 'Nível máximo alcançado.', '#e8cf5c'); return; }
   t.addScore(scoreForLevel(target) - t.score + 1);
 }
+// Painel ADM (tecla L): teleporta para qualquer arena (0 = principal), sem precisar do nível. Online, só o host e os ADMs.
+function adminTeleport(t, zi) {
+  zi = Math.max(0, Math.min(2000, Math.floor(+zi) || 0));
+  if (NET.client && t === player) {
+    if (!NET.admin) { msg('Só o host ou um ADM pode teleportar.', '#e8cf5c'); return; }
+    NET.send({ t: 'tp', z: zi }); return;
+  }
+  if (!t || t.dead) return;
+  const Z = zoneById(zi);
+  teleport(t, { to: zi, from: zoneIdAt(t.x) });
+  notify(t, 'Teleportado: ' + (zi ? Z.name : 'Arena principal'), '#e8cf5c');
+}
 
 // ---- Atributos automáticos (M + número) ----
 // M+N liga o atributo N no modo automático: todo ponto ganho vai para ele, até você desligar (M+N de novo)
@@ -1334,6 +1346,7 @@ addEventListener('keydown', e => {
   keys[e.code] = true;
   if (!playing()) return;
   if (e.code === 'KeyO' && !e.repeat) selfDestruct();
+  if (e.code === 'KeyL' && !e.repeat && window.Admin) Admin.toggle();
   if (e.code === 'KeyK') gainLevels(player, e.shiftKey ? 5 : 1);
   if (e.code === 'KeyE') { player.autoFire = !player.autoFire; msg('Tiro automático: ' + (player.autoFire ? 'ON' : 'OFF')); }
   if (e.code === 'KeyC') { player.autoSpin = !player.autoSpin; msg('Giro automático: ' + (player.autoSpin ? 'ON' : 'OFF')); }
@@ -1855,10 +1868,11 @@ function portalCheck(t) {
 }
 function teleport(t, P) {
   let p;
-  if (P.to === 0) {   // volta para perto do portal daquela arena, na arena principal
-    const back = PORTALS.find(q => q.to === P.from) || PORTALS[0], ang = Math.atan2(WORLD / 2 - back.y, WORLD / 2 - back.x);
+  const back = P.to === 0 && (PORTALS.find(q => q.to === P.from) || PORTALS[0]);
+  if (back) {   // volta para perto do portal daquela arena, na arena principal
+    const ang = Math.atan2(WORLD / 2 - back.y, WORLD / 2 - back.x);
     p = { x: back.x + Math.cos(ang) * (back.r + 140), y: back.y + Math.sin(ang) * (back.r + 140) };
-  } else p = randomSpawn(P.to);
+  } else p = randomSpawn(P.to);   // sem portais (arenas com barreira): um lugar livre da arena
   t.x = p.x; t.y = p.y; t.vx = t.vy = t.kvx = t.kvy = t.rpx = t.rpy = 0; t.prot = Math.max(t.prot, 180);
   for (const b of bullets) if (b.owner === t && b.type === 'drone') b.dead = true;
   if (P.to) ZONES[P.to].lastHuman = tick;

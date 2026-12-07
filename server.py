@@ -32,6 +32,7 @@ FILES = {
     '/mobile.js': ('mobile.js', 'application/javascript; charset=utf-8'),
     '/generator.js': ('generator.js', 'application/javascript; charset=utf-8'),
     '/enemies.js': ('enemies.js', 'application/javascript; charset=utf-8'),
+    '/admin.js': ('admin.js', 'application/javascript; charset=utf-8'),
     '/dados-salvos.js': ('dados-salvos.js', 'application/javascript; charset=utf-8'),
 }
 # Tanques e configurações salvos no computador (na pasta do jogo). É um .js para que o jogo

@@ -341,6 +341,7 @@
       case 'hull': if (t && hullOptions(t).includes(m.id)) t.setHull(m.id); break;
       case 'die': if (t) selfDestruct(t); break;
       case 'xp': if (t && r.admin) gainLevels(t, Math.max(1, Math.min(5, m.n | 0))); break;
+      case 'tp': if (t && r.admin) adminTeleport(t, m.z); break;   // painel ADM: teleporte de arena
       case 'classes':   // um ADM salvou no editor de tanques
         if (!r || !r.admin || !m.classes || typeof m.classes !== 'object') break;
         applyClasses(m.classes); SETTINGS.uncapped = !!m.uncapped;
