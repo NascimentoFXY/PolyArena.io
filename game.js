@@ -95,7 +95,7 @@ const ARENA_CFG = {
   req: i => 15 + 15 * i,                                   // nível para atravessar a barreira (30, 45, 60, 75…)
   size: i => WORLD * Math.min(2, 1 + 0.1 * i),             // lado da arena (cresce até 2× a principal)
   // XP: cada arena dá xpGrowth × o XP da anterior (1.30 = +30%): principal 1× · Arena 1 = 1,3× · Arena 2 ≈ 1,69× · Arena 5 ≈ 3,7× · Arena 10 ≈ 13,8×
-  xpGrowth: 1.30,
+  xpGrowth: 1.9,
   xp: i => +Math.pow(ARENA_CFG.xpGrowth, i).toFixed(2),    // XP das formas (×)
   hp: i => +(1 + 0.6 * i + 0.08 * i * i).toFixed(2),       // vida das formas (×)
   shapes: 0.6,                                             // densidade de formas (× a da arena principal)
