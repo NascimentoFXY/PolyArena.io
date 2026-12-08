@@ -4,7 +4,9 @@ Jogo de tanques no navegador: destrua polígonos, suba de nível, evolua seu tan
 
 ## Jogar
 
-Abra o site do jogo (GitHub Pages) e clique em **JOGAR**.
+- **No navegador:** abra o site do jogo (GitHub Pages) e clique em **JOGAR**.
+- **No Windows:** baixe o `Polytank.exe` (em *Releases*) e abra com dois cliques. O jogo abre no navegador.
+  Se o Windows avisar, clique em "Mais informações → Executar assim mesmo".
 
 ## Jogar online com amigos (sem instalar nada)
 
@@ -17,20 +19,15 @@ Quem cria a sala é o "servidor": a partida roda no navegador dele, então ele p
 deixar o jogo aberto enquanto os outros jogam. A conexão é direta entre os navegadores
 (WebRTC); o serviço gratuito PeerJS só ajuda os jogadores a se encontrarem.
 
-## Jogar na rede local / salvar no computador
+## Jogar na rede local
 
-Com Python instalado, rode na pasta do jogo:
-
-```
-py server.py
-```
-
-e abra o endereço que ele mostrar. Assim os tanques e inimigos que você criar ficam
-salvos no arquivo `dados-salvos.js` e quem está na mesma rede Wi‑Fi pode entrar.
+Abra o `Polytank.exe` (ou, com Python instalado, rode `py server.py` nesta pasta), clique em
+**Hospedar partida**, e quem está na mesma rede Wi‑Fi abre o endereço que ele mostrar.
 
 ## Controles
 
 - **W A S D** / setas — mover · **Mouse** — mirar · **Clique** / **Espaço** — atirar
-- **E** — tiro automático · **C** — giro automático
-- **1–8** — melhorar atributos · **M + 1–8** — atributo automático
-- **T** — editor de tanques e corpos · **P** — configurar partida · **G** — gerador de tanques · **I** — editor de inimigos
+- **Botão direito** — repelir drones
+- **E** — tiro automático (**Shift + E** — liga/desliga torretas automáticas) · **C** — giro automático
+- **1–8** — melhorar atributos · **M + 1–8** — atributo automático (**M + 0** desliga todos)
+- **O** — autodestruição

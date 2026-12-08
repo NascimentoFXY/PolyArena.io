@@ -1,5 +1,5 @@
 'use strict';
-/* game/bodies.js — Corpos (hull): elementos (torreta, hangar, aura, cura), enfeites e corpos padrão
+/* game/bodies.js — Corpos (hull): elementos (torreta, hangar, aura, cura), enfeites e formato dos corpos
    (os arquivos da pasta game/ dividem as mesmas variáveis globais; a ordem de carregamento está no index.html) */
 
 // ---------- Corpos ----------
@@ -111,64 +111,11 @@ function rebuildBodies() {
   for (const id of ids) BODIES[id].up = [];
   for (const id of ids) for (const p of BODIES[id].parents) if (BODIES[p]) BODIES[p].up.push(id);
 }
-// atalhos para os corpos padrão
-const TU = o => ({ kind: 'turret', ...o }), HG = o => ({ kind: 'hangar', ...o }), AU = o => ({ kind: 'aura', ...o }), HL = o => ({ kind: 'heal', ...o });
-const DC = (shape, o) => ({ shape, ...o });
-function body(id, name, level, parents, o = {}) { BODIES[id] = normalizeBody(Object.assign({ name, level, parents }, o), id); }
-body('base', 'Base', 1, []);
-// --- nível 15: um elemento por corpo
-body('blindado', 'Blindado', 15, ['base'], { sides: 6, size: 1.08, mult: [1, 1.35, 1.1, 1, 1, 1, 1, 0.9],
-  decos: [DC('poly', { sides: 6, size: 0.6, color: 'metal' }), DC('circle', { x: 0.72, size: 0.07, rep: 6, rot: 0 })] });
-body('espinhos', 'Espinhos', 15, ['base'], { armorSides: 6, armorSize: 1.35, armorSpin: 0.03, mult: [1, 1.1, 1.6, 1, 1, 0.9, 1, 1.05],
-  decos: [DC('star', { sides: 6, size: 0.42, color: 'metal', spin: -0.03 })] });
-body('sentinela', 'Sentinela', 15, ['base'], { parts: [TU({})] });
-body('fornalha', 'Fornalha', 15, ['base'], { parts: [AU({ power: 1, range: 2.2 })] });
-body('seiva', 'Seiva', 15, ['base'], { parts: [HL({ power: 1 })], mult: [1.3, 1, 1, 1, 1, 1, 1, 1] });
-body('ninho', 'Ninho', 15, ['base'], { parts: [HG({ x: -0.35, drones: 3, rot: PI })] });
-// --- nível 30: dois elementos, ou um elemento mais forte
-body('bastiao', 'Bastião', 30, ['blindado'], { sides: 8, size: 1.15, mult: [1.2, 1.75, 1.15, 1, 1, 1, 1, 0.85],
-  decos: [DC('poly', { sides: 8, size: 0.66, color: 'metal', rot: PI / 8 }), DC('rect', { x: 0.62, size: 0.12, stretch: 1.6, color: 'dark', rep: 4, rot: 0 }), DC('circle', { size: 0.22, color: 'dark' })] });
-body('ourico_c', 'Ouriço', 30, ['espinhos'], { armorSides: 8, armorStar: true, armorSize: 1.6, armorSpin: 0.045, mult: [1, 1.2, 2.2, 1, 1, 0.85, 1, 1.05],
-  decos: [DC('ring', { size: 0.55, color: 'metal' }), DC('star', { sides: 8, size: 0.32, color: 'dark', spin: -0.05 })] });
-body('torreao', 'Torreão', 30, ['sentinela'], { parts: [TU({ y: 0.5, size: 0.38, w: 0.34, rep: 2 })] });
-body('arsenal', 'Arsenal', 30, ['sentinela', 'blindado'], { sides: 6, size: 1.06, parts: [TU({ size: 0.5, n: 2, w: 0.36, len: 1.25, dmg: 0.6 })], mult: [1, 1.2, 1, 1, 1, 1, 1, 0.95],
-  decos: [DC('circle', { x: 0.75, size: 0.07, rep: 6, rot: PI / 6, color: 'metal' })] });
-body('braseiro', 'Braseiro', 30, ['fornalha'], { parts: [AU({ power: 1.6, range: 2.8, size: 0.55 })], decos: [DC('star', { sides: 5, size: 0.72, color: 'orange', layer: 'under', spin: 0.02, stretch: 1 })] });
-body('oasis', 'Oásis', 30, ['seiva'], { parts: [HL({ power: 1.8, size: 0.5 })], mult: [1.5, 1.1, 1, 1, 1, 1, 1, 1], decos: [DC('blade', { x: 0.7, size: 0.22, stretch: 2, color: 'green', rep: 4, layer: 'under' })] });
-body('colonia', 'Colônia', 30, ['ninho'], { parts: [HG({ x: -0.38, y: 0.42, size: 0.36, drones: 3, rot: PI - 0.6 }), HG({ x: -0.38, y: -0.42, size: 0.36, drones: 3, rot: PI + 0.6 })] });
-// --- nível 45: vários elementos, combinando tipos
-body('cidadela_c', 'Cidadela', 45, ['bastiao'], { sides: 8, armorSides: 8, armorSize: 1.22, size: 1.2, mult: [1.3, 2.2, 1.4, 1, 1, 1, 1, 0.8],
-  parts: [TU({ size: 0.4, w: 0.36 })], decos: [DC('ring', { size: 0.7, color: 'metal' }), DC('rect', { x: 0.82, size: 0.1, stretch: 1.4, color: 'dark', rep: 8, rot: 0 })] });
-body('serra', 'Serra', 45, ['ourico_c'], { armorSides: 12, armorStar: true, armorSize: 1.75, armorSpin: 0.09, mult: [1, 1.3, 3, 1, 1, 0.8, 1, 1.05],
-  decos: [DC('star', { sides: 12, size: 0.5, color: 'metal', spin: -0.09 }), DC('circle', { size: 0.2, color: 'dark' })] });
-body('bateria', 'Bateria', 45, ['torreao'], { parts: [TU({ x: 0.58, size: 0.32, len: 0.85, w: 0.3, rep: 3 }), TU({ size: 0.3, len: 0.95, w: 0.3, aim: 'mouse' })] });
-body('fortim_m', 'Fortim Móvel', 45, ['arsenal', 'bastiao'], { sides: 6, armorSides: 6, armorSize: 1.2, size: 1.12, mult: [1.1, 1.5, 1.1, 1, 1, 1, 1, 0.9],
-  parts: [TU({ x: 0.2, y: 0.5, size: 0.34, w: 0.32, rep: 1 }), TU({ x: 0.2, y: -0.5, size: 0.34, w: 0.32 }), HG({ x: -0.5, size: 0.38, drones: 2, rot: PI })] });
-body('inferno', 'Inferno', 45, ['braseiro'], { parts: [AU({ power: 1.8, range: 3, size: 0.5 }), AU({ x: 0.75, size: 0.24, power: 0.45, range: 1.3, rep: 3 })],
-  decos: [DC('star', { sides: 6, size: 0.8, color: 'red', layer: 'under', spin: 0.03 })] });
-body('forja_c', 'Forja', 45, ['braseiro', 'ourico_c'], { armorSides: 6, armorStar: true, armorSize: 1.6, armorSpin: 0.03, mult: [1, 1.15, 1.8, 1, 1, 0.9, 1, 1],
-  parts: [AU({ power: 1.4, range: 2.4 }), TU({ x: -0.55, size: 0.3, w: 0.28, len: 0.9, rot: PI, rep: 1 })] });
-body('primavera', 'Primavera', 45, ['oasis'], { parts: [HL({ power: 2.2, size: 0.5 }), HL({ x: 0.68, size: 0.2, power: 0.15, rep: 4, rot: PI / 4 })], mult: [1.8, 1.2, 1, 1, 1, 1, 1, 1],
-  decos: [DC('blade', { x: 0.82, size: 0.26, stretch: 2.2, color: 'green', rep: 8, layer: 'under' })] });
-body('porta_enxame', 'Porta-Enxame', 45, ['colonia'], { parts: [HG({ x: 0.42, y: 0.42, size: 0.34, drones: 3, rep: 4, rot: PI / 4 }), TU({ size: 0.3, len: 0.9, w: 0.3 })],
-  decos: [DC('poly', { sides: 4, size: 0.5, color: 'dark', rot: PI / 4 })] });
-// --- nível 90 (precisa de "Sem limite de nível")
-body('colosso_c', 'Colosso de Aço', 90, ['cidadela_c', 'fortim_m'], { sides: 8, armorSides: 8, armorStar: true, armorSize: 1.65, armorSpin: 0.02, size: 1.25, mult: [1.4, 2.8, 1.8, 1, 1, 1, 1, 0.78],
-  parts: [TU({ size: 0.46, n: 3, w: 0.26, len: 1.2, dmg: 0.5 }), TU({ x: 0.55, y: 0.55, size: 0.26, len: 0.8, w: 0.26, rep: 4 })],
-  decos: [DC('ring', { size: 0.86, color: 'metal' })] });
-body('vulcao', 'Vulcão', 90, ['inferno', 'forja_c', 'serra'], { armorSides: 10, armorStar: true, armorSize: 1.85, armorSpin: 0.06, mult: [1, 1.4, 3, 1, 1, 0.85, 1, 1],
-  parts: [AU({ power: 2.4, range: 3.6, size: 0.55 }), AU({ x: 0.72, size: 0.22, power: 0.5, range: 1.4, rep: 4 })],
-  decos: [DC('star', { sides: 10, size: 0.95, color: 'red', layer: 'under', spin: -0.04 })] });
-body('fortaleza_v', 'Fortaleza Voadora', 90, ['bateria', 'porta_enxame'], {
-  parts: [TU({ x: 0.45, y: 0.5, size: 0.3, len: 0.9, w: 0.3 }), TU({ x: 0.45, y: -0.5, size: 0.3, len: 0.9, w: 0.3 }), HG({ x: -0.5, y: 0.45, size: 0.34, drones: 4, rot: PI - 0.5 }), HG({ x: -0.5, y: -0.45, size: 0.34, drones: 4, rot: PI + 0.5 }), AU({ size: 0.34, power: 0.8, range: 2 })] });
-body('arvore', 'Árvore da Vida', 90, ['primavera'], { parts: [HL({ power: 3.4, size: 0.55 }), AU({ x: 0.7, size: 0.2, power: 0.35, range: 1.4, rep: 6 })], mult: [2.2, 1.4, 1, 1, 1, 1, 1, 1],
-  decos: [DC('blade', { x: 0.95, size: 0.32, stretch: 2.4, color: 'green', rep: 12, layer: 'under', spin: 0.004 })] });
-const DEFAULT_BODIES = JSON.parse(JSON.stringify(BODIES));
-rebuildBodies();
+// Os corpos NÃO ficam no código: todos estão em dados-tanques.js (carregados em game/saves.js).
 function applyBodies(obj) {
   for (const k of Object.keys(BODIES)) delete BODIES[k];
-  for (const id of Object.keys(obj || {})) if (obj[id] && typeof obj[id] === 'object') BODIES[id] = normalizeBody(!Array.isArray(obj[id].parts) && DEFAULT_BODIES[id] ? DEFAULT_BODIES[id] : obj[id], id);   // corpo padrão no formato antigo → versão nova
-  if (!BODIES.base) BODIES.base = normalizeBody(DEFAULT_BODIES.base, 'base');
+  for (const id of Object.keys(obj || {})) if (obj[id] && typeof obj[id] === 'object') BODIES[id] = normalizeBody(obj[id], id);
+  if (!BODIES.base) BODIES.base = normalizeBody({ name: 'Base', level: 1 }, 'base');   // segurança: o corpo inicial precisa existir
   rebuildBodies();
 }
 const exportBodies = () => JSON.parse(JSON.stringify(BODIES, (k, v) => k === 'up' ? undefined : v));

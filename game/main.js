@@ -6,7 +6,7 @@
 for (let i = 0; i < MATCH.maxShapes; i++) spawnShape();
 for (const s of shapes) s.fade = 1;
 // Bots: liga/desliga (lembrado entre sessões). Desligar remove os bots da arena na hora.
-let BOTS_ON = LOADED_MATCH && typeof LOADED_MATCH.bots === 'boolean' ? LOADED_MATCH.bots : localStorage.getItem('polytank-bots') !== '0';
+let BOTS_ON = ENGINE && LOADED_MATCH && typeof LOADED_MATCH.bots === 'boolean' ? LOADED_MATCH.bots : localStorage.getItem('polytank-bots') !== '0';
 function setBots(on) {
   BOTS_ON = !!on;
   localStorage.setItem('polytank-bots', BOTS_ON ? '1' : '0');

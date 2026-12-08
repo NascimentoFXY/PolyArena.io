@@ -55,7 +55,7 @@
   //  - o deste navegador é mais novo (feito com o servidor desligado)  -> vai para o arquivo;
   //  - o do arquivo é mais novo (feito em outra janela/endereço)       -> passa a valer aqui.
   // Enquanto conectado, cada salvamento de uma janela chega às outras na hora.
-  const SAVE_KEYS = { tanks: STORE_KEY, match: MATCH_KEY };
+  const SAVE_KEYS = { tanks: STORE_KEY, match: MATCH_KEY, enemies: ENEMIES_KEY };
   let reloadWanted = false;
   function syncFromServer(all) {
     if (!all || typeof all !== 'object' || NET.client) return;
@@ -212,7 +212,7 @@
 
   // ---------- conexão ----------
   function connect() {
-    // aberto direto do arquivo (index.html): tenta o servidor no endereço padrão, para salvar no dados-salvos.js
+    // aberto direto do arquivo (index.html): tenta o servidor no endereço padrão, para salvar no dados-tanques.js / dados-salvos.js
     const fileMode = !/^https?:$/.test(location.protocol);
     try { ws = P2P ? makeP2P() : new WebSocket(fileMode ? 'ws://localhost:8080/ws' : (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'); }
     catch (e) { setStatus('Para jogar online, rode <b>py server.py</b> na pasta do jogo e abra o endereço que ele mostrar.'); retry(); return; }
@@ -221,8 +221,7 @@
       opened = true;
       ws.send('#status');
       // o servidor responde com #saves (o que está no arquivo); aí decidimos quem é mais novo
-      ws.send('#getsaves');
-      DISK.send = flushSaves;
+      if (ENGINE) { ws.send('#getsaves'); DISK.send = flushSaves; }   // jogo publicado: nada é gravado no computador
     };
     ws.onmessage = e => onMessage(e.data);
     ws.onclose = () => {
@@ -251,7 +250,7 @@
       else if (cmd === '#hostup') { hostAvail = true; if (!NET.host) refreshButtons(); }
       else if (cmd === '#hosted') becomeHost(JSON.parse(arg));
       else if (cmd === '#error') { setStatus(arg); if (playing()) msg(arg, '#ee6b5a'); }
-      else if (cmd === '#saved') { if (!quietSave) msg('Salvo no computador (dados-salvos.js)', '#62dc95'); }
+      else if (cmd === '#saved') { if (!quietSave) msg('Salvo no computador (' + ({ tanks: 'dados-tanques.js', enemies: 'dados-inimigos.js' }[arg] || 'dados-salvos.js') + ')', '#62dc95'); }
       else if (cmd === '#saves') { let all = null; try { all = JSON.parse(arg); } catch (e) { } syncFromServer(all); }
       else if (cmd === '#hostleft') {
         if (NET.client) { alert('O host encerrou a partida.'); leaveReload(); }
@@ -366,7 +365,7 @@
   NET.players = () => [...remotes].map(([cid, r]) => ({ cid, name: r.name, admin: !!r.admin, alive: !!(r.tank && !r.tank.dead) }));
   NET.setAdmin = (cid, on) => {
     const r = remotes.get(cid); if (!r) return;
-    r.admin = !!on;
+    r.admin = ENGINE && !!on;   // jogo publicado: sem ADM
     toClient(cid, { t: 'adm', on: r.admin });
     msg((r.name || 'Tanque sem nome') + (r.admin ? ' agora é ADM' : ' não é mais ADM'), '#e8cf5c');
     if (window.Match) Match.refreshPlayers();

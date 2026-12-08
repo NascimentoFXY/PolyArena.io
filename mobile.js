@@ -32,10 +32,9 @@
     return null;
   };
   function vec(s) {
+    // o centro fica parado onde o dedo encostou (não desliza): passou do raio, só conta como "no máximo"
     let dx = s.x - s.ox, dy = s.y - s.oy; const d = Math.hypot(dx, dy);
-    if (d > R) {                       // o centro acompanha o dedo quando ele passa do raio
-      s.ox = s.x - dx / d * R; s.oy = s.y - dy / d * R; dx = dx / d * R; dy = dy / d * R;
-    }
+    if (d > R) { dx = dx / d * R; dy = dy / d * R; }
     return { x: dx / R, y: dy / R, m: Math.min(1, d / R) };
   }
   function updateFromSticks() {

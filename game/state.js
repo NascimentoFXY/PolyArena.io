@@ -22,7 +22,6 @@ function applyMatch(m) {
   MATCH.mode = m.mode === 'unlimited' ? 'unlimited' : 'normal';
   MATCH.botCount = Math.round(Math.min(80, Math.max(0, Number.isFinite(+m.botCount) ? +m.botCount : 14)));
   if (Array.isArray(m.enemies)) { ENEMY_T.length = 0; for (const o of m.enemies) ENEMY_T.push(normalizeEnemy(o)); }
-  else if (!ENEMY_T.length || m.enemies === null) { ENEMY_T.length = 0; for (const o of DEFAULT_ENEMIES) ENEMY_T.push(normalizeEnemy(o)); }
   if (!NET.client && Array.isArray(m.enemies)) compact(shapes, s => !s.E);   // inimigos no mapa renascem com o modelo novo
   MATCH.enemiesOn = m.enemiesOn !== false;
   if (!MATCH.enemiesOn && !NET.client) compact(shapes, s => !s.E);   // inimigos desligados: some com os que estão no mapa
@@ -42,7 +41,10 @@ function applyMatch(m) {
   if (NET.client) MAX_LEVEL = levelCap(); else applySettings();   // modo pode ter mudado o teto de nível/atributos
 }
 function matchData() { return { mode: MATCH.mode, maxShapes: MATCH.maxShapes, spawnRate: MATCH.spawnRate, botCount: MATCH.botCount, levelGrowth: MATCH.levelGrowth, enemiesOn: MATCH.enemiesOn, enemies: JSON.parse(JSON.stringify(ENEMY_T)), shapes: SHAPE_T.map(t => ({ ...t })) }; }
-function saveMatch() { persist('match', MATCH_KEY, { ...matchData(), bots: BOTS_ON }); }
+// os inimigos não vão junto: ficam em dados-inimigos.js (saveEnemies)
+function saveMatch() { const d = { ...matchData(), bots: BOTS_ON }; delete d.enemies; persist('match', MATCH_KEY, d); }
+const ENEMIES_KEY = 'polytank-enemies-v1';
+function saveEnemies(keepTime) { persist('enemies', ENEMIES_KEY, { enemies: JSON.parse(JSON.stringify(ENEMY_T)) }, keepTime); }
 
 // ---------- Estado ----------
 let nextId = 1, tick = 0, spawnAcc = 0;
@@ -50,11 +52,24 @@ const tanks = [], bullets = [], shapes = [], dying = [], respawnQueue = [], msgs
 let player = null, playerStart = 0, lastPlayerScore = 0;
 // Modo online (preenchido por net.js): host roda a simulação; cliente só desenha o que recebe
 const NET = { host: false, client: false, lb: [], hexes: [] };
-const LOCAL_MATCH = readLocal(MATCH_KEY);
+const LOCAL_MATCH = ENGINE ? readLocal(MATCH_KEY) : null;   // jogo publicado: partida congelada do arquivo
 const LOADED_MATCH = newest(LOCAL_MATCH, FILE_SAVE.match);
-applyMatch(LOADED_MATCH);
+applyMatch(LOADED_MATCH && { ...LOADED_MATCH, enemies: undefined });
 SAVE_AT.match = (LOADED_MATCH && LOADED_MATCH.savedAt) || 0;
 adoptFile(MATCH_KEY, LOCAL_MATCH, FILE_SAVE.match, LOADED_MATCH);
+// ---------- Inimigos: TODOS ficam em dados-inimigos.js (window.POLYTANK_ENEMIES) ----------
+// Não há inimigo "padrão" no código. Como nos tanques: o navegador guarda uma cópia e vale a mais recente.
+// Saves antigos (inimigos dentro das configurações da partida) são lidos uma vez e passam para o arquivo novo.
+const oldEnemies = o => o && Array.isArray(o.enemies) ? { enemies: o.enemies, savedAt: o.savedAt || 0 } : null;
+const ENEMIES_FILE = (window.POLYTANK_ENEMIES && typeof window.POLYTANK_ENEMIES === 'object') ? window.POLYTANK_ENEMIES : oldEnemies(FILE_SAVE.match);
+const LOCAL_ENEMIES = ENGINE ? readLocal(ENEMIES_KEY) || oldEnemies(LOCAL_MATCH) : null;
+const LOADED_ENEMIES = newest(LOCAL_ENEMIES, ENEMIES_FILE);
+ENEMY_T.length = 0;
+for (const o of (LOADED_ENEMIES && Array.isArray(LOADED_ENEMIES.enemies) ? LOADED_ENEMIES.enemies : [])) ENEMY_T.push(normalizeEnemy(o));
+SAVE_AT.enemies = (LOADED_ENEMIES && LOADED_ENEMIES.savedAt) || 0;
+if (readLocal(ENEMIES_KEY)) adoptFile(ENEMIES_KEY, LOCAL_ENEMIES, ENEMIES_FILE, LOADED_ENEMIES);
+// dados-inimigos.js ainda não existe (ou o navegador tem uma versão mais nova): manda para o arquivo, sem mudar a data
+if (LOADED_ENEMIES && LOADED_ENEMIES !== window.POLYTANK_ENEMIES) saveEnemies(LOADED_ENEMIES.savedAt || 1);
 // O navegador guarda os saves separados por ENDEREÇO (index.html aberto direto, http://localhost:8080…).
 // Ao abrir vale o mais recente entre o deste endereço e o arquivo dados-salvos.js; com o servidor ligado,
 // net.js mantém os dois iguais sozinho (o mais novo sempre vence, nos dois sentidos).

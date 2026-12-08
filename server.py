@@ -9,6 +9,10 @@ Servidor do modo online do Polytank Arena (rede local).
 
 Só usa a biblioteca padrão do Python.
 Uso:  py server.py [porta]      (porta padrão: 8080)
+
+Dois modos (variável de ambiente POLYTANK_MODO, definida pelos executáveis em ferramentas/):
+  engine (padrão) — a pasta do projeto, com editores e saves gravados no computador;
+  jogo            — o jogo publicado (pasta jogo/): só joga, não grava nada no computador.
 """
 import asyncio
 import base64
@@ -20,7 +24,15 @@ import struct
 import sys
 from collections import deque
 
-ROOT = os.path.dirname(os.path.abspath(__file__))
+MODE = 'jogo'   # cópia do jogo publicado (gerada por ferramentas/gerar.py)
+GAME = MODE == 'jogo'
+if os.environ.get('POLYTANK_RAIZ'):
+    ROOT = os.path.abspath(os.environ['POLYTANK_RAIZ'])
+elif getattr(sys, 'frozen', False):
+    # executável (.exe): o jogo leva os arquivos dentro dele; a engine usa a pasta onde o .exe está
+    ROOT = getattr(sys, '_MEIPASS', '') if GAME else os.path.dirname(os.path.abspath(sys.executable))
+else:
+    ROOT = os.path.dirname(os.path.abspath(__file__))
 # Só estes arquivos são servidos (evita expor o resto do disco)
 FILES = {
     '/': ('index.html', 'text/html; charset=utf-8'),
@@ -33,6 +45,8 @@ FILES = {
     '/enemies.js': ('enemies.js', 'application/javascript; charset=utf-8'),
     '/admin.js': ('admin.js', 'application/javascript; charset=utf-8'),
     '/dados-salvos.js': ('dados-salvos.js', 'application/javascript; charset=utf-8'),
+    '/dados-tanques.js': ('dados-tanques.js', 'application/javascript; charset=utf-8'),
+    '/dados-inimigos.js': ('dados-inimigos.js', 'application/javascript; charset=utf-8'),
 }
 # partes do jogo (pasta game/): todos os .js dela
 _GAME_DIR = os.path.join(ROOT, 'game')
@@ -40,58 +54,94 @@ if os.path.isdir(_GAME_DIR):
     for _n in os.listdir(_GAME_DIR):
         if _n.endswith('.js'):
             FILES['/game/' + _n] = ('game/' + _n, 'application/javascript; charset=utf-8')
-# Tanques e configurações salvos no computador (na pasta do jogo). É um .js para que o jogo
-# consiga ler mesmo aberto direto do arquivo (index.html), com o servidor desligado.
-SAVE_NAME = 'dados-salvos.js'
-SAVE_PATH = os.path.join(ROOT, SAVE_NAME)
-SAVE_KINDS = ('tanks', 'match')
-SAVE_VAR = 'window.POLYTANK_SAVE = '
-SAVE_HEAD = ('// Gerado pelo Polytank Arena: tanques e configurações salvos.\n'
-             '// Apague este arquivo para voltar tudo ao padrão (a versão anterior fica em dados-salvos.js.bak).\n' + SAVE_VAR)
+# Salvos no computador (na pasta do jogo). São .js para que o jogo consiga ler mesmo aberto direto do
+# arquivo (index.html), com o servidor desligado.
+#   dados-tanques.js — TODOS os tanques e corpos do jogo (os do jogo e os que você cria, juntos)
+#   dados-inimigos.js — TODOS os inimigos das arenas
+#   dados-salvos.js  — configurações da partida
+SAVE_FILES = {
+    'tanks': ('dados-tanques.js', 'window.POLYTANK_TANKS = ',
+              '// Polytank Arena: TODOS os tanques e corpos do jogo.\n'
+              '// Gravado pelo editor (via server.py). Os tanques que você cria/edita ficam aqui, junto com todos os outros.\n'),
+    'enemies': ('dados-inimigos.js', 'window.POLYTANK_ENEMIES = ',
+                '// Polytank Arena: TODOS os inimigos das arenas.\n'
+                '// Gravado pelo editor de inimigos (via server.py). Os inimigos que você cria/edita ficam aqui, junto com todos os outros.\n'),
+    'match': ('dados-salvos.js', 'window.POLYTANK_SAVE = ',
+              '// Gerado pelo Polytank Arena: configurações da partida salvas.\n'
+              '// Apague este arquivo para voltar ao padrão (a versão anterior fica em dados-salvos.js.bak).\n'),
+}
+SAVE_KINDS = tuple(SAVE_FILES)
+SAVE_NAME, SAVE_VAR = SAVE_FILES['match'][0], SAVE_FILES['match'][1]
+TANKS_NAME, TANKS_VAR = SAVE_FILES['tanks'][0], SAVE_FILES['tanks'][1]
+
+
+def read_js(name, var):
+    try:
+        with open(os.path.join(ROOT, name), encoding='utf-8') as f:
+            text = f.read()
+        data = json.loads(text[text.index(var) + len(var):].strip().rstrip(';'))
+        return data if isinstance(data, dict) else None
+    except (OSError, ValueError):
+        return None
 
 
 def load_save():
-    try:
-        with open(SAVE_PATH, encoding='utf-8') as f:
-            text = f.read()
-        data = json.loads(text[text.index(SAVE_VAR) + len(SAVE_VAR):].strip().rstrip(';'))
-        return data if isinstance(data, dict) else {}
-    except (OSError, ValueError):
-        return {}
+    data = read_js(SAVE_NAME, SAVE_VAR) or {}
+    old_tanks = data.get('tanks')                          # formato antigo: tanques dentro do dados-salvos.js
+    out = {k: v for k, v in data.items() if k != 'tanks'}
+    tanks = read_js(TANKS_NAME, TANKS_VAR)
+    if tanks is not None:
+        out['tanks'] = tanks
+    elif isinstance(old_tanks, dict):
+        out['tanks'] = old_tanks
+    enemies = read_js(SAVE_FILES['enemies'][0], SAVE_FILES['enemies'][1])
+    match = out.get('match')
+    if enemies is not None:
+        out['enemies'] = enemies
+    elif isinstance(match, dict) and isinstance(match.get('enemies'), list):   # formato antigo: inimigos dentro da partida
+        out['enemies'] = {'enemies': match['enemies'], 'savedAt': match.get('savedAt') or 0}
+    return out
 
 
-BACKUP_DIR = os.path.join(ROOT, 'backups-saves')   # cópias datadas de cada versão substituída (guarda as 40 últimas)
+BACKUP_DIR = os.path.join(ROOT, 'backups-saves')   # cópias datadas de cada versão substituída (guarda as 40 últimas de cada arquivo)
 BACKUP_KEEP = 40
 
 
-def backup_save():
-    if not os.path.exists(SAVE_PATH):
+def backup_file(path):
+    if not os.path.exists(path):
         return
     try:
         import shutil, time
         os.makedirs(BACKUP_DIR, exist_ok=True)
-        stamp = time.strftime('%Y-%m-%d_%H-%M-%S', time.localtime(os.path.getmtime(SAVE_PATH)))
-        dst = os.path.join(BACKUP_DIR, f'dados-salvos_{stamp}.js')
+        base = os.path.splitext(os.path.basename(path))[0]
+        stamp = time.strftime('%Y-%m-%d_%H-%M-%S', time.localtime(os.path.getmtime(path)))
+        dst = os.path.join(BACKUP_DIR, f'{base}_{stamp}.js')
         if not os.path.exists(dst):
-            shutil.copy2(SAVE_PATH, dst)
-        old = sorted(n for n in os.listdir(BACKUP_DIR) if n.startswith('dados-salvos_') and n.endswith('.js'))
+            shutil.copy2(path, dst)
+        old = sorted(n for n in os.listdir(BACKUP_DIR) if n.startswith(base + '_') and n.endswith('.js'))
         for n in old[:-BACKUP_KEEP]:
             os.remove(os.path.join(BACKUP_DIR, n))
     except OSError:
         pass
 
 
-def write_save(data):
-    tmp = SAVE_PATH + '.tmp'
+def write_save(kind):
+    name, var, head = SAVE_FILES[kind]
+    if kind != 'match':
+        data = saved[kind]
+    else:   # dados-salvos.js guarda só as configurações da partida
+        data = {'match': saved['match']}
+    path = os.path.join(ROOT, name)
+    tmp = path + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as f:
-        f.write(SAVE_HEAD + json.dumps(data, ensure_ascii=False, separators=(',', ':')) + ';\n')
-    backup_save()
-    if os.path.exists(SAVE_PATH):
+        f.write(head + var + json.dumps(data, ensure_ascii=False, separators=(',', ':')) + ';\n')
+    backup_file(path)
+    if os.path.exists(path):
         try:
-            os.replace(SAVE_PATH, SAVE_PATH + '.bak')     # guarda a versão anterior, por segurança
+            os.replace(path, path + '.bak')     # guarda a versão anterior, por segurança
         except OSError:
             pass
-    os.replace(tmp, SAVE_PATH)
+    os.replace(tmp, path)
 
 
 saved = load_save()
@@ -137,7 +187,7 @@ class Conn:
 conns = {}          # cid -> Conn
 host = None         # Conn do host atual
 next_cid = 1
-PORT = 8080
+PORT = 8070 if GAME else 8080   # portas diferentes: engine e jogo não misturam os saves do navegador
 # Só para testes: atraso artificial (ms) em cada sentido, ex.: set POLY_LAG=60
 LAG = float(os.environ.get('POLY_LAG', '0')) / 1000
 
@@ -232,6 +282,8 @@ async def on_message(conn, text):
                 conn.send('#error Já existe uma partida hospedada. Clique em "Entrar na partida".')
         elif text == '#status':
             conn.send('#status ' + ('1' if host else '0'))
+        elif GAME and text.startswith(('#getsaves', '#save ')):
+            return                                  # jogo publicado: nada é gravado no computador
         elif text == '#getsaves':
             # o navegador compara com o que tem e manda o dele se for mais novo (ou adota este)
             if conn.local or conn is host:
@@ -254,14 +306,14 @@ async def on_message(conn, text):
                 return
             saved[kind] = data
             try:
-                write_save(saved)
+                write_save(kind)
                 conn.send(f'#saved {kind}')
                 # as outras janelas abertas neste computador recebem a versão nova na hora
                 everything = '#saves ' + json.dumps(saved, ensure_ascii=False, separators=(',', ':'))
                 for c in list(conns.values()):
                     if c is not conn and c.local:
                         c.send(everything)
-                print(f'[s] {"tanques" if kind == "tanks" else "configurações da partida"} salvos em {SAVE_NAME}')
+                print(f'[s] {({"tanks": "tanques", "enemies": "inimigos"}).get(kind, "configurações da partida")} salvos em {SAVE_FILES[kind][0]}')
             except OSError as e:
                 conn.send(f'#error Não foi possível salvar no computador: {e}')
         return
@@ -356,8 +408,9 @@ async def handle(reader, writer):
         await websocket(reader, writer, headers)
         return
     entry = FILES.get(path)
-    if path == '/' + SAVE_NAME and method in ('GET', 'HEAD') and not os.path.exists(SAVE_PATH):
-        body = b'window.POLYTANK_SAVE = null;\n'
+    missing = {'/' + n: v for n, v, _ in SAVE_FILES.values()}
+    if path in missing and method in ('GET', 'HEAD') and not os.path.exists(os.path.join(ROOT, path[1:])):
+        body = (missing[path] + 'null;\n').encode()
         writer.write((f'HTTP/1.1 200 OK\r\nContent-Type: application/javascript; charset=utf-8\r\nContent-Length: {len(body)}\r\n'
                       'Cache-Control: no-cache\r\nConnection: close\r\n\r\n').encode() + (body if method == 'GET' else b''))
         await writer.drain()
@@ -372,7 +425,7 @@ async def handle(reader, writer):
                     'Cache-Control: no-cache\r\nConnection: close\r\n\r\n').encode()
             writer.write(head + (body if method == 'GET' else b''))
         except OSError:
-            writer.write(b'HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\nConnection: close\r\n\r\n')
+            writer.write(b'HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n')
     else:
         writer.write(b'HTTP/1.1 404 Not Found\r\nContent-Length: 9\r\nConnection: close\r\n\r\nNot Found')
     try:
@@ -384,7 +437,7 @@ async def handle(reader, writer):
 async def main():
     server = await asyncio.start_server(handle, '0.0.0.0', PORT)
     print('=' * 60)
-    print(' POLYTANK ARENA — servidor online')
+    print(' POLYTANK ARENA — ' + ('jogo' if GAME else 'ENGINE (editores e saves no computador)'))
     print('=' * 60)
     print(f' Neste computador:   http://localhost:{PORT}')
     for url in lan_urls():
@@ -392,12 +445,16 @@ async def main():
     print('\n Abra o endereço no navegador, clique em "Hospedar partida";')
     print(' os amigos abrem o endereço da rede e clicam em "Entrar na partida".')
     print(' (Se o Windows perguntar, permita o Python no Firewall para redes privadas.)')
-    print(' Ctrl+C para encerrar.\n')
+    print(' Feche esta janela (ou Ctrl+C) para encerrar.\n')
+    if getattr(sys, 'frozen', False) and not os.environ.get('POLYTANK_SEM_NAVEGADOR'):   # executável: já abre o jogo no navegador
+        import webbrowser
+        webbrowser.open(f'http://localhost:{PORT}')
     async with server:
         await server.serve_forever()
 
 
-if __name__ == '__main__':
+def run():
+    global PORT
     if len(sys.argv) > 1:
         PORT = int(sys.argv[1])
     try:
@@ -406,8 +463,16 @@ if __name__ == '__main__':
         print('\nServidor encerrado.')
     except OSError as e:
         if getattr(e, 'winerror', None) == 10048 or e.errno in (98, 10048, 48):
+            if getattr(sys, 'frozen', False):    # já está aberto em outra janela: só abre o navegador nele
+                import webbrowser
+                webbrowser.open(f'http://localhost:{PORT}')
+                return
             print(f'\n[ERRO] A porta {PORT} já está em uso — provavelmente o servidor já está rodando')
             print('       em outra janela/terminal. Feche o outro ou use outra porta, por exemplo:')
             print(f'       py server.py {PORT + 1}')
             sys.exit(1)
         raise
+
+
+if __name__ == '__main__':
+    run()

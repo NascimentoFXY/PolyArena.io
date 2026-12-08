@@ -126,7 +126,7 @@ addEventListener('keydown', e => {
   if (!playing()) return;
   if (e.code === 'KeyO' && !e.repeat) selfDestruct();
   if (e.code === 'KeyL' && !e.repeat && window.Admin) Admin.toggle();
-  if (e.code === 'KeyK') gainLevels(player, e.shiftKey ? 5 : 1);
+  if (e.code === 'KeyK' && ENGINE) gainLevels(player, e.shiftKey ? 5 : 1);   // só na engine (teste)
   if (e.code === 'KeyE' && e.shiftKey) { player.turretsOff = !player.turretsOff; msg('Torretas automáticas: ' + (player.turretsOff ? 'OFF' : 'ON')); }
   else if (e.code === 'KeyE') { player.autoFire = !player.autoFire; msg('Tiro automático: ' + (player.autoFire ? 'ON' : 'OFF')); }
   if (e.code === 'KeyC') { player.autoSpin = !player.autoSpin; msg('Giro automático: ' + (player.autoSpin ? 'ON' : 'OFF')); }
