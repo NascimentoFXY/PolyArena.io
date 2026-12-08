@@ -1,7 +1,7 @@
 'use strict';
 /* =========================================================
    MODO ONLINE (rede local) — modelo "host".
-   - O HOST roda a simulação normal (game.js) e manda, ~30x por segundo, uma "foto"
+   - O HOST roda a simulação normal (pasta game/) e manda, ~30x por segundo, uma "foto"
      do que cada jogador enxerga.
    - Os CLIENTES não simulam: mandam comandos (movimento, mira, tiro, upgrades)
      e desenham o que recebem, suavizando o movimento entre as fotos.
@@ -322,7 +322,7 @@
         const name = String(m.name || '').slice(0, 16);
         const nt = new Tank(name, false);
         nt.remote = true; nt.cid = cid; nt.color = COL.enemy; nt.net = null;
-        const bonus = m.again && r ? Math.min(r.lastScore * 0.5, scoreForLevel(22)) : 0;
+        const bonus = m.again && r ? respawnScore(r.lastScore) : 0;
         if (bonus > 0) { nt.addScore(bonus); nt.hp = nt.maxHp; }
         tanks.push(nt);
         remotes.set(cid, { tank: nt, name, admin: r ? !!r.admin : false, lastScore: r ? r.lastScore : 0, born: tick, view: r ? r.view : null });
@@ -342,6 +342,7 @@
       case 'die': if (t) selfDestruct(t); break;
       case 'xp': if (t && r.admin) gainLevels(t, Math.max(1, Math.min(5, m.n | 0))); break;
       case 'tp': if (t && r.admin) adminTeleport(t, m.z); break;   // painel ADM: teleporte de arena
+      case 'admin': if (t && r.admin) adminAction(t, m); break;    // painel ADM: maximizar, níveis, multiplicadores
       case 'classes':   // um ADM salvou no editor de tanques
         if (!r || !r.admin || !m.classes || typeof m.classes !== 'object') break;
         applyClasses(m.classes); SETTINGS.uncapped = !!m.uncapped;
@@ -416,7 +417,7 @@
       const fxs = NET.fxNew.filter(f => Math.abs(f[0] - t.x) < hw + f[2] && Math.abs(f[1] - t.y) < hh + f[2]);
       if (fxs.length) snap.fx = fxs;
       if (!t.dead) snap.me = { sc: Math.floor(t.score), lv: t.level, st: t.stats, cl: t.cls, pa: t.path, hu: t.hull, hp: t.hullPath, ki: t.kills, af: t.autoFire,
-        q: t.net ? t.net.q : null, ms: r2(t.maxSpeed), kv: [r2(t.kvx), r2(t.kvy), r2(t.rpx), r2(t.rpy)] };
+        q: t.net ? t.net.q : null, ms: r2(t.maxSpeed), bp: t.bonusPts || 0, am: t.admMul || 0, gd: t.god ? 1 : 0, kv: [r2(t.kvx), r2(t.kvy), r2(t.rpx), r2(t.rpy)] };
       if (ws.bufferedAmount > 512 * 1024) continue;   // rede do host engasgada: pula esta foto em vez de acumular atraso
       toClient(cid, snap);
     }
@@ -573,6 +574,7 @@
     });
     if (s.me && player && !player.dead) {
       player.score = s.me.sc; player.level = s.me.lv; player.stats = s.me.st; player.path = s.me.pa; player.kills = s.me.ki;
+      player.bonusPts = s.me.bp || 0; player.admMul = s.me.am || null; player.god = !!s.me.gd;   // painel ADM (pontos extras e multiplicadores)
       if (C[s.me.cl]) player.cls = s.me.cl;
       if (BODIES[s.me.hu]) player.hull = s.me.hu;
       if (Array.isArray(s.me.hp)) player.hullPath = s.me.hp;

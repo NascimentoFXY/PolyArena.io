@@ -2,7 +2,7 @@
 /* =========================================================
    CONFIGURAR PARTIDA — formas (XP, raridade, vida…), velocidade de spawn,
    bots e ADMs (quem pode usar o editor de tanques numa partida online).
-   Usa as globais de game.js (SHAPE_T, MATCH, applyMatch, saveMatch, DEFAULT_SHAPES,
+   Usa as globais do jogo (pasta game/) (SHAPE_T, MATCH, applyMatch, saveMatch, DEFAULT_SHAPES,
    BOTS_ON, setBots, paused, NET) e o visual do editor (classes .ed-*).
    ========================================================= */
 (() => {
@@ -69,11 +69,15 @@
         <div class="ed-row"><label>Máximo de formas no mapa</label><input type="number" id="mtMax" min="0" max="5000" step="10"></div>
         <div class="ed-row"><label>Formas que surgem por segundo</label><input type="number" id="mtRate" min="0" max="600" step="1"></div>
         <div class="ed-hint">Padrão: 480 formas, 20 por segundo. Formas destruídas voltam nessa velocidade até o mapa encher.</div>
+        <h3>Inimigos</h3>
+        <div class="ed-row"><label><input type="checkbox" id="mtEnemiesOn"> Inimigos nas arenas</label></div>
+        <div class="ed-hint">Desligado: as arenas de nível ficam só com formas (os inimigos somem ao aplicar).</div>
         <h3>Bots</h3>
         <div class="ed-row"><label><input type="checkbox" id="mtBots"> Bots na partida</label></div>
         <div class="ed-row"><label>Quantidade de bots</label><input type="number" id="mtBotCount" min="0" max="80" step="1"></div>
-        <div class="ed-row"><label>Bônus nos atributos base por nível (0,02 = +2%)</label><input type="number" id="mtBoost" min="0" max="1" step="0.005"></div>
-        <div class="ed-hint">Vale para vida, dano de corpo, penetração e dano. 0 desliga.</div>
+        <div class="ed-row"><label>Bônus por nível, composto (0,007 = +0,7%)</label><input type="number" id="mtBoost" min="0" max="0.05" step="0.001"></div>
+        <div class="ed-hint">Cada nível multiplica vida, dano de corpo, penetração e dano por (1 + bônus). 0,007 dobra a cada 100 níveis
+          (nv 100 = 2×, 200 = 4×, 500 = 32×). A força dos inimigos das arenas acompanha este valor. 0 desliga.</div>
         <div class="ed-hint">Cada bot tem uma personalidade: <b>Tryhard</b> (caça quem tem pontuação parecida ou maior),
           <b>Casual</b> (farma e briga às vezes), <b>Farmer</b> (só farma; foge e revida), <b>Oportunista</b> (persegue quem está
           com pouca vida) e <b>Aríete</b> (bate de corpo). Os bots preferem quem tem pontos perto dos deles e
@@ -164,7 +168,7 @@
   function renderSide() {
     $('mtMode').value = draft.mode; $('mtModeHint').textContent = MODE_HINT[draft.mode];
     $('mtMax').value = draft.maxShapes; $('mtRate').value = draft.spawnRate;
-    $('mtBots').checked = BOTS_ON; $('mtBotCount').value = draft.botCount; $('mtBoost').value = draft.levelBoost;
+    $('mtEnemiesOn').checked = draft.enemiesOn !== false; $('mtBots').checked = BOTS_ON; $('mtBotCount').value = draft.botCount; $('mtBoost').value = draft.levelGrowth;
     renderPlayers();
   }
   function renderPlayers() {
@@ -179,8 +183,9 @@
   $('mtMax').addEventListener('input', () => { const v = parseFloat($('mtMax').value); if (Number.isFinite(v)) { draft.maxShapes = v; dirty = true; status('Alterações não aplicadas.', '#e8cf5c'); } });
   $('mtRate').addEventListener('input', () => { const v = parseFloat($('mtRate').value); if (Number.isFinite(v)) { draft.spawnRate = v; dirty = true; status('Alterações não aplicadas.', '#e8cf5c'); } });
   $('mtMode').onchange = () => { draft.mode = $('mtMode').value; $('mtModeHint').textContent = MODE_HINT[draft.mode]; dirty = true; status('Alterações não aplicadas.', '#e8cf5c'); };
-  $('mtBoost').addEventListener('input', () => { const v = parseFloat($('mtBoost').value); if (Number.isFinite(v)) { draft.levelBoost = Math.max(0, v); dirty = true; status('Alterações não aplicadas.', '#e8cf5c'); } });
+  $('mtBoost').addEventListener('input', () => { const v = parseFloat($('mtBoost').value); if (Number.isFinite(v)) { draft.levelGrowth = Math.min(0.05, Math.max(0, v)); dirty = true; status('Alterações não aplicadas.', '#e8cf5c'); } });
   $('mtBotCount').addEventListener('input', () => { const v = parseFloat($('mtBotCount').value); if (Number.isFinite(v)) { draft.botCount = v; dirty = true; status('Alterações não aplicadas.', '#e8cf5c'); } });
+  $('mtEnemiesOn').onchange = () => { draft.enemiesOn = $('mtEnemiesOn').checked; dirty = true; status('Alterações não aplicadas.', '#e8cf5c'); };
   $('mtBots').onchange = () => { setBots($('mtBots').checked); const b = $('botsOn'); if (b) b.checked = BOTS_ON; status($('mtBots').checked ? 'Bots ligados.' : 'Bots desligados.', '#62dc95'); };
 
   $('mtNew').onclick = () => {

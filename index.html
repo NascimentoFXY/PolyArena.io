@@ -85,7 +85,24 @@
 </div>
 
 <script src="dados-salvos.js"></script>  <!-- tanques/configurações salvos (criado pelo server.py; pode não existir) -->
-<script src="game.js"></script>
+<!-- o jogo, em partes (a ordem importa: cada arquivo usa o que veio antes) -->
+<script src="game/core.js"></script>      <!-- versão, constantes gerais, utilidades -->
+<script src="game/arenas.js"></script>    <!-- arenas de nível e curva de XP -->
+<script src="game/classes.js"></script>   <!-- classes de tanque e evoluções -->
+<script src="game/bodies.js"></script>    <!-- corpos e seus elementos -->
+<script src="game/saves.js"></script>     <!-- dados salvos -->
+<script src="game/foes.js"></script>      <!-- formas e inimigos -->
+<script src="game/state.js"></script>     <!-- partida, estado do jogo, perfis dos bots -->
+<script src="game/tank.js"></script>      <!-- classe Tank, tiro -->
+<script src="game/input.js"></script>     <!-- teclado/mouse, ações de ADM -->
+<script src="game/bots.js"></script>      <!-- IA dos bots -->
+<script src="game/physics.js"></script>   <!-- atualização, colisões, mortes -->
+<script src="game/zones.js"></script>     <!-- portais e arenas de nível alto -->
+<script src="game/draw.js"></script>      <!-- desenho -->
+<script src="game/hud.js"></script>       <!-- mensagens e interface na tela -->
+<script src="game/menu.js"></script>      <!-- menus -->
+<script src="game/main.js"></script>      <!-- laço principal -->
+
 <script src="editor.js"></script>
 <script src="match.js"></script>
 <script src="enemies.js"></script>

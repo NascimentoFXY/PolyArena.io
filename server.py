@@ -2,7 +2,7 @@
 """
 Servidor do modo online do Polytank Arena (rede local).
 
-- Serve os arquivos do jogo (index.html, game.js, editor.js, match.js, net.js).
+- Serve os arquivos do jogo (index.html, game/*.js, editor.js, match.js, net.js).
 - Em /ws, um relay WebSocket: o primeiro jogador que clicar em "Hospedar partida"
   vira o host (o navegador dele roda a simulação); os outros mandam comandos ao host
   e recebem dele as "fotos" do mundo. O servidor só repassa mensagens.
@@ -25,7 +25,6 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 FILES = {
     '/': ('index.html', 'text/html; charset=utf-8'),
     '/index.html': ('index.html', 'text/html; charset=utf-8'),
-    '/game.js': ('game.js', 'application/javascript; charset=utf-8'),
     '/editor.js': ('editor.js', 'application/javascript; charset=utf-8'),
     '/net.js': ('net.js', 'application/javascript; charset=utf-8'),
     '/match.js': ('match.js', 'application/javascript; charset=utf-8'),
@@ -35,6 +34,12 @@ FILES = {
     '/admin.js': ('admin.js', 'application/javascript; charset=utf-8'),
     '/dados-salvos.js': ('dados-salvos.js', 'application/javascript; charset=utf-8'),
 }
+# partes do jogo (pasta game/): todos os .js dela
+_GAME_DIR = os.path.join(ROOT, 'game')
+if os.path.isdir(_GAME_DIR):
+    for _n in os.listdir(_GAME_DIR):
+        if _n.endswith('.js'):
+            FILES['/game/' + _n] = ('game/' + _n, 'application/javascript; charset=utf-8')
 # Tanques e configurações salvos no computador (na pasta do jogo). É um .js para que o jogo
 # consiga ler mesmo aberto direto do arquivo (index.html), com o servidor desligado.
 SAVE_NAME = 'dados-salvos.js'

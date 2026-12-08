@@ -4,7 +4,7 @@
    - Metade esquerda da tela: joystick de movimento (aparece onde o dedo encosta).
    - Metade direita: joystick de mira; arrastar mira e atira, soltar para de atirar.
    - Botões no topo: tiro automático, giro, repelir drones e um menu (tela cheia, editor, partida, +nível, autodestruição).
-   Usa as globais de game.js: TOUCH, uiButtons, UI_U, W, H, DPR, ctx, player, playing, C, NET, msg, rrect, text,
+   Usa as globais do jogo (pasta game/): TOUCH, uiButtons, UI_U, W, H, DPR, ctx, player, playing, C, NET, msg, rrect, text,
    gainLevels, selfDestruct. O modo toque liga no primeiro toque na tela e desliga se o mouse voltar a ser usado.
    ========================================================= */
 (() => {

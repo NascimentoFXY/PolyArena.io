@@ -1,7 +1,7 @@
 'use strict';
 /* =========================================================
    EDITOR DE TANQUES — cria/edita classes dentro do jogo.
-   Usa as globais de game.js: C, B, DEFAULT_CLASSES, SETTINGS, STATS, COL,
+   Usa as globais do jogo (pasta game/): C, B, DEFAULT_CLASSES, SETTINGS, STATS, COL,
    normalizeClass, rebuildTree, applyClasses, saveClasses, applySettings,
    refreshTanks, drawTank, barrelPath, ctx, paused, player, playing, startGame.
    ========================================================= */
@@ -168,7 +168,7 @@
   const REBUILD = () => mode === 'tank' ? rebuildTree() : rebuildBodies();
   const NOUN = () => mode === 'tank' ? 'tanque' : 'corpo';
   const KEYS = ['id', 'name', 'level', 'parents', 'barrels', 'size', 'fov', 'maxDrones', 'invis', 'spin', 'deco', 'lifesteal', 'mult',
-    'sides', 'armorSides', 'armorStar', 'armorSize', 'armorSpin', 'parts', 'decos', 'kind', 'y', 'rot', 'aim', 'gun', 'n', 'drones', 'power', 'range',
+    'sides', 'armorSides', 'armorStar', 'armorSize', 'armorSpin', 'parts', 'decos', 'kind', 'y', 'rot', 'aim', 'gun', 'n', 'drones', 'power', 'range', 'base',
     'shape', 'stretch', 'color', 'layer', ...Object.keys(B({}))];
   const canon = (c, id) => JSON.stringify(NORM(c, id), KEYS);
   const isDefault = id => !!DEFS()[id];
@@ -245,6 +245,7 @@
     ['x', 'Posição: frente (+) / trás (−)', 'num', -4, 4, 0.05],
     ['y', 'Posição: lado', 'num', -4, 4, 0.05],
     ['size', 'Tamanho da base', 'num', 0.1, 2, 0.05],
+    ['base', 'Cor da base', 'select', Object.entries(COLOR_NAMES), 0, 0, 'turret'],
     ['rot', 'Ângulo (°)', 'angle'],
     ['rep', 'Cópias em volta do centro', 'num', 1, 16, 1],
     ['aim', 'Mira', 'select', [['auto', 'Automática (mira sozinha)'], ['mouse', 'Segue a mira do tanque (+ ângulo)'], ['spin', 'Gira sem parar']], 0, 0, 'turret'],
@@ -567,8 +568,8 @@
     }).join('') + `<div class="ed-hint">Espelhamento radial: o cano é repetido em volta do tanque, igualmente espaçado
       (2 = frente e trás, 4 = em cruz, 8 = octo…). Mudar este cano muda todas as cópias.
       “Alternar disparos” faz as cópias atirarem em sequência, em vez de todas juntas.</div>` +
-      (b.type === 'drone' ? `<div class="ed-hint">Autodestruição: depois desse tempo o drone explode, causando dano em área,
-      e o tanque lança outro no lugar (um ciclo contínuo de drones kamikaze).</div>` : '');
+      (b.type === 'drone' ? `<div class="ed-hint">Autodestruição: depois desse tempo o drone some (como um tiro no fim do alcance)
+      e o tanque lança outro no lugar (um ciclo contínuo de drones).</div>` : '');
     el.querySelectorAll('[data-bf]').forEach(inp => inp.addEventListener('input', () => {
       const k = inp.dataset.bf;
       if (inp.type === 'checkbox') b[k] = inp.checked;

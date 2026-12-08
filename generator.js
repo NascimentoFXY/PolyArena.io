@@ -16,7 +16,7 @@
    - Força: a vida base cresce 2 por nível, então dano/penetração crescem junto + ganho (nível/45)^0,25.
      O dano total dos canos é normalizado: mais canos = cada um mais fraco (o visual cresce sem explodir o dano).
    - Nomes: título da faixa de nível (Ascended, Celestial, Divine…) + nome da forma.
-   Usa as globais de game.js e o visual do editor (classes .ed-*).
+   Usa as globais do jogo (pasta game/) e o visual do editor (classes .ed-*).
    ========================================================= */
 (() => {
   function rng32(seed) {

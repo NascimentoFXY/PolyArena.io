@@ -3,9 +3,9 @@
    EDITOR DE INIMIGOS — os "guardiões" das arenas de nível.
    Formato do corpo, canos (periféricos), comportamento, velocidade, raridade e atributos.
    Os valores são os da Arena 1; cada arena seguinte multiplica vida, dano, tamanho, velocidade,
-   XP e agressividade (ARENA_CFG.enemyHp / enemyDmg / enemySize... em game.js).
+   XP e agressividade (ARENA_CFG.enemyHp / enemyDmg / enemySize... em game/arenas.js).
    Raridade 'w' = peso no sorteio: chance = w / soma dos w dos inimigos liberados naquela arena.
-   Usa as globais de game.js (ENEMY_T, DEFAULT_ENEMIES, normalizeEnemy, ENEMY_BEHAVIORS, ARENA_CFG, zoneById,
+   Usa as globais do jogo (pasta game/) (ENEMY_T, DEFAULT_ENEMIES, normalizeEnemy, ENEMY_BEHAVIORS, ARENA_CFG, zoneById,
    applyMatch, matchData, saveMatch, drawEnemyBody, NET, paused) e o visual do editor (classes .ed-*).
    ========================================================= */
 (() => {
@@ -168,7 +168,7 @@
         <h3>Força por arena</h3>
         <div id="enTable"></div>
         <div class="ed-hint">Vida, dano ao encostar e dano dos tiros crescem com a força da arena; o XP cresce com o XP da arena.
-          Mude o ritmo em <b>ARENA_CFG</b>, no começo do game.js.</div>
+          Mude o ritmo em <b>ARENA_CFG</b>, em game/arenas.js.</div>
       </div>
     </div>
     <div class="ed-foot">
