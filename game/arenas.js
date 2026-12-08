@@ -19,7 +19,7 @@ const ARENA_CFG = {
   // de desbloqueio dela (levelBonus em core.js: composto, ajustável em "Configurar partida").
   // Com +0,7%/nível o tanque dobra a cada 100 níveis: chega na arena seguinte com a força dos inimigos da anterior.
   // Arena 1 (nv 100): 2 × 2 = 4× · Arena 2 (200): 8× · Arena 5 (500): 64× · Arena 10 (1000): 2048×
-  enemyPower: 2,
+  enemyPower: 2.3,
   power: i => ARENA_CFG.enemyPower * levelBonus(ARENA_CFG.req(i)),
   size: i => WORLD * Math.min(2, 1 + 0.1 * ARENA_CFG.oldIdx(i)),   // lado da arena (cresce até 2× a principal)
   // ---- XP: cada arena cobre 100 níveis, que custam muito XP (100→200 ≈ 9,9 milhões; 500→600 ≈ 346 milhões).
@@ -81,20 +81,25 @@ function zoneIdAt(x) {
   return lo;
 }
 const zoneAt = x => ZONES[zoneIdAt(x)];
+// a barreira separa tudo: ninguém vê, mira ou acerta o que está em outra arena
+const zoneOf = e => e.kind === 'shape' && e.z !== undefined ? e.z : zoneIdAt(e.x);
 // mantém o tanque dentro da arena: atravessa a barreira da direita com nível suficiente e volta pela esquerda.
 // Devolve a arena bloqueada que ele tentou atravessar (para o aviso), ou null.
+// Parede sem quique: o tanque para nela (só perde a velocidade que ia contra a parede).
+// Bloqueado à direita, fica em R − 0,5: x = R já é o começo da próxima arena (zoneIdAt), e no tick seguinte ele estaria lá dentro.
 function confine(t, zi) {
   const Z = ZONES[zi], L = Z.x, R = Z.x + Z.size;
   let blocked = null;
   if (t.x > R) {
     const N = zoneById(zi + 1);
-    if (t.isBot || t.level < N.req || t.y < N.y || t.y > N.y + N.size) { t.x = R; t.vx = -Math.abs(t.vx) * 0.3; t.kvx = t.rpx = 0; if (!t.isBot && t.level < N.req) blocked = N; }
+    if (t.isBot || t.level < N.req || t.y < N.y || t.y > N.y + N.size) { t.x = R - 0.5; t.vx = Math.min(0, t.vx); t.kvx = Math.min(0, t.kvx); t.rpx = Math.min(0, t.rpx); if (!t.isBot && t.level < N.req) blocked = N; }
   } else if (t.x < L) {
     const P = zi > 0 ? ZONES[zi - 1] : null;
-    if (!P || t.isBot || t.y < P.y || t.y > P.y + P.size) { t.x = L; t.vx = Math.abs(t.vx) * 0.3; t.kvx = t.rpx = 0; }
+    if (!P || t.isBot || t.y < P.y || t.y > P.y + P.size) { t.x = L; t.vx = Math.max(0, t.vx); t.kvx = Math.max(0, t.kvx); t.rpx = Math.max(0, t.rpx); }
   }
   const Z2 = zoneAt(t.x), T = Z2.y, Bm = Z2.y + Z2.size;
-  if (t.y < T) { t.y = T; t.vy = Math.abs(t.vy) * 0.3; t.kvy = t.rpy = 0; } if (t.y > Bm) { t.y = Bm; t.vy = -Math.abs(t.vy) * 0.3; t.kvy = t.rpy = 0; }
+  if (t.y < T) { t.y = T; t.vy = Math.max(0, t.vy); t.kvy = Math.max(0, t.kvy); t.rpy = Math.max(0, t.rpy); }
+  if (t.y > Bm) { t.y = Bm; t.vy = Math.min(0, t.vy); t.kvy = Math.min(0, t.kvy); t.rpy = Math.min(0, t.rpy); }
   return blocked;
 }
 // (portais antigos: não há mais nenhum, as arenas são atravessadas pela barreira)

@@ -164,6 +164,7 @@ function shoot(t, b, i, ox = t.x, oy = t.y, base = t.angle + b.a, kick = t.kick)
     hp: t.bPen * b.pen * (drone ? 1.5 : 1), life: drone ? (fuse > 0 ? fuse * 60 * rand(0.9, 1.1) : Infinity) : (t.E ? 85 : BULLET_LIFE) * b.life, acc: b.speed, fuse: fuse > 0,
     angle: ang, mass: br * br, color: t.color, dead: false, flash: 0, think: 0, tgt: null
   };
+  bl.z = zoneOf(t);   // arena do disparo: o tiro some ao bater na barreira
   bl.maxHp = bl.hp; bl.v0x = bl.vx; bl.v0y = bl.vy;   // trajeto do disparo (o tiro volta a ele depois de ser desviado)
   bullets.push(bl);
   // recuo: impulso contrário ao tiro (aplicado aos poucos em tankUpdate)
@@ -194,14 +195,15 @@ function updateGuns(t) {
 // Torretas do corpo: miram sozinhas (inimigo mais perto; sem inimigo, a forma mais perto), seguem a mira ou giram
 function hullTarget(t, range) {
   let best = null, bd = range * range;
+  const zi = zoneOf(t);
   for (const o of tanks) {
-    if (o === t || o.dead || o.hp <= 0 || o.team === t.team || o.alpha < 0.3) continue;
+    if (o === t || o.dead || o.hp <= 0 || o.team === t.team || o.alpha < 0.3 || zoneOf(o) !== zi) continue;
     const dx = o.x - t.x, dy = o.y - t.y, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = o; }
   }
   if (best) return best;
   bd = range * range * 0.6;
   for (const o of shapes) {
-    if (o.dead || o.hp <= 0) continue;
+    if (o.dead || o.hp <= 0 || zoneOf(o) !== zi) continue;
     const dx = o.x - t.x, dy = o.y - t.y, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = o; }
   }
   return best;
@@ -213,7 +215,7 @@ function updateHull(t) {
   const h = hullOf(t), slots = h.slots; if (!slots.length) return;
   if (!Array.isArray(t.tAim) || t.tAim.length !== slots.length) t.tAim = slots.map(sl => idleAim(sl, t.angle));
   let tgt = null;
-  if (h.autoAim) {
+  if (h.autoAim && !t.turretsOff) {
     if (t.hTgt && (t.hTgt.dead || t.hTgt.hp <= 0)) t.hTgt = null;
     if (--t.hThink <= 0) { t.hThink = 8; t.hTgt = hullTarget(t, 560 * (C[t.cls].fov || 1) + t.r * 4); }
     tgt = t.hTgt;
@@ -224,7 +226,8 @@ function updateHull(t) {
     ox[i] = t.x + (sl.x * c - sl.y * s) * t.r; oy[i] = t.y + (sl.x * s + sl.y * c) * t.r;
     let want = idleAim(sl, t.angle), snap = true, f = false;
     if (sl.kind === 'turret') {
-      if (sl.aim === 'auto') { snap = false; if (tgt) { want = Math.atan2(tgt.y - oy[i], tgt.x - ox[i]) + (sl.center ? sl.off : 0); f = live; } else want = t.tAim[i]; }
+      if (sl.aim === 'auto' && t.turretsOff) { snap = false; want = t.angle; }   // Shift+E: torretas automáticas desligadas (apontam para a frente, sem atirar)
+      else if (sl.aim === 'auto') { snap = false; if (tgt) { want = Math.atan2(tgt.y - oy[i], tgt.x - ox[i]) + (sl.center ? sl.off : 0); f = live; } else want = t.tAim[i]; }
       else if (sl.aim === 'spin') { snap = false; want = t.tAim[i] + 0.06; f = live; }
       else { snap = false; f = manual; }   // segue a mira do tanque (com o ângulo do elemento)
     }

@@ -162,12 +162,12 @@ function enemyAuras() {
     for (const a of s.E.H.auras) {
       const ax = s.x + (a.x * c - a.y * sn) * s.r, ay = s.y + (a.x * sn + a.y * c) * s.r, R = s.r * a.range, dmg = a.power * s.bDmg * 0.03;
       for (const t of tanks) {
-        if (t.dead || t.hp <= 0) continue;
+        if (t.dead || t.hp <= 0 || zoneOf(t) !== s.z) continue;
         const dx = t.x - ax, dy = t.y - ay, rr = R + t.r;
         if (dx * dx + dy * dy < rr * rr) hurt(t, dmg, s);
       }
       for (const b of bullets) {
-        if (b.dead || b.team === 0 || b.type === 'bullet') continue;
+        if (b.dead || b.team === 0 || b.type === 'bullet' || zoneOf(b) !== s.z) continue;
         const dx = b.x - ax, dy = b.y - ay, rr = R + b.r;
         if (dx * dx + dy * dy < rr * rr) hurt(b, dmg, s);
       }
@@ -178,9 +178,9 @@ function enemyTarget(s) {
   const E = s.E, ag = s.aggro * (s.horde ? 3 : 1); let best = null, bd = ag * ag;
   if (s.angry && !s.angry.dead && s.angry.hp > 0 && zoneIdAt(s.angry.x) === s.z) return s.angry;   // quem atirou nele
   // atraído: depois de notar um tanque, continua seguindo até ele abrir ARENA_CFG.chaseKeep × a distância de notar
-  const o = s.tgt; if (o && o.kind === 'tank' && !o.dead && o.hp > 0 && E.behavior !== 'wander' && Math.hypot(o.x - s.x, o.y - s.y) < ag * ARENA_CFG.chaseKeep) return o;
+  const o = s.tgt; if (o && o.kind === 'tank' && !o.dead && o.hp > 0 && E.behavior !== 'wander' && zoneOf(o) === s.z && Math.hypot(o.x - s.x, o.y - s.y) < ag * ARENA_CFG.chaseKeep) return o;
   for (const t of tanks) {
-    if (t.dead || t.hp <= 0 || t.alpha < 0.3) continue;
+    if (t.dead || t.hp <= 0 || t.alpha < 0.3 || zoneOf(t) !== s.z) continue;   // não enxergam através da barreira
     const dx = t.x - s.x, dy = t.y - s.y, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = t; }
   }
   return E.behavior === 'wander' ? null : best;

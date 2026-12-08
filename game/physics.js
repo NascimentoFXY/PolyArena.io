@@ -13,7 +13,8 @@ function tankUpdate(t) {
   t.kvx += t.rpx * RECOIL_RAMP; t.kvy += t.rpy * RECOIL_RAMP;
   t.rpx *= 1 - RECOIL_RAMP; t.rpy *= 1 - RECOIL_RAMP;
   t.kvx *= RECOIL_DRAG; t.kvy *= RECOIL_DRAG;
-  const zi = zoneIdAt(t.x);
+  // arena em que o tanque estava (validada no tick anterior): se uma colisão o empurrou para o outro lado da barreira, o confine o traz de volta
+  const zi = t.zid !== undefined ? t.zid : zoneIdAt(t.x);
   t.x += t.vx + t.kvx; t.y += t.vy + t.kvy;
   const blocked = confine(t, zi);
   if (blocked && tick - (t.portalMsg || -1e9) > 150) {
@@ -78,6 +79,11 @@ function bulletUpdate(b) {
     b.x += b.vx; b.y += b.vy;
   }
   if (--b.life <= 0) b.dead = true;   // fim da vida (inclusive drone com autodestruição): some como um tiro normal
+  // barreira: tiros e armadilhas somem ao bater nela; drones ficam presos na arena do dono
+  if (b.type === 'drone') {
+    const ZO = ZONES[zoneOf(b.owner)];
+    if (b.x < ZO.x + b.r) { b.x = ZO.x + b.r; b.vx = Math.abs(b.vx) * 0.3; } else if (b.x > ZO.x + ZO.size - b.r) { b.x = ZO.x + ZO.size - b.r; b.vx = -Math.abs(b.vx) * 0.3; }
+  } else if (b.z !== undefined && zoneIdAt(b.x) !== b.z) { b.dead = true; return; }
   const Z = zoneAt(b.x);
   if (b.x < Z.x - 200 || b.y < Z.y - 200 || b.x > Z.x + Z.size + 200 || b.y > Z.y + Z.size + 200) b.dead = true;
 }
@@ -251,7 +257,7 @@ function auraPass() {
     const h = BODIES[t.hull]; if (!h || t.dead || t.hp <= 0) continue;
     if (h.heal > 0 && t.hp < t.maxHp) t.hp = Math.min(t.maxHp, t.hp + t.maxHp * h.heal * 0.0004);
     if (!h.auras.length) continue;
-    const c = Math.cos(t.angle), s = Math.sin(t.angle);
+    const c = Math.cos(t.angle), s = Math.sin(t.angle), tz = zoneOf(t);
     for (const a of h.auras) {
       const ax = t.x + (a.x * c - a.y * s) * t.r, ay = t.y + (a.x * s + a.y * c) * t.r;
       const R = t.r * a.range, dmg = a.power * t.bDmg * 0.03, st = ++auraStamp;
@@ -259,7 +265,7 @@ function auraPass() {
       for (let cx = x0; cx <= x1; cx++) for (let cy = y0; cy <= y1; cy++) {
         const cell = grid.get(cx * 4096 + cy); if (!cell) continue;
         for (const e of cell) {
-          if (e._au === st || e === t || e.dead || e.hp <= 0 || e.team === t.team || isPlainBullet(e)) continue;
+          if (e._au === st || e === t || e.dead || e.hp <= 0 || e.team === t.team || isPlainBullet(e) || zoneOf(e) !== tz) continue;
           e._au = st;
           const dx = e.x - ax, dy = e.y - ay, rr = R + e.r;
           if (dx * dx + dy * dy < rr * rr) hurt(e, dmg, t);

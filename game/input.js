@@ -127,7 +127,8 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyO' && !e.repeat) selfDestruct();
   if (e.code === 'KeyL' && !e.repeat && window.Admin) Admin.toggle();
   if (e.code === 'KeyK') gainLevels(player, e.shiftKey ? 5 : 1);
-  if (e.code === 'KeyE') { player.autoFire = !player.autoFire; msg('Tiro automático: ' + (player.autoFire ? 'ON' : 'OFF')); }
+  if (e.code === 'KeyE' && e.shiftKey) { player.turretsOff = !player.turretsOff; msg('Torretas automáticas: ' + (player.turretsOff ? 'OFF' : 'ON')); }
+  else if (e.code === 'KeyE') { player.autoFire = !player.autoFire; msg('Tiro automático: ' + (player.autoFire ? 'ON' : 'OFF')); }
   if (e.code === 'KeyC') { player.autoSpin = !player.autoSpin; msg('Giro automático: ' + (player.autoSpin ? 'ON' : 'OFF')); }
   const m = e.code.match(/^(Digit|Numpad)([0-8])$/);
   if (m && keys.KeyM) {   // M + número: liga/desliga o automático do atributo · M + 0: desliga todos
@@ -175,7 +176,7 @@ function remoteInput(t) {
   const n = t.net; if (!n) { t.ix = t.iy = 0; t.fire = false; return; }
   t.ix = +n.ix || 0; t.iy = +n.iy || 0;
   t.aimX = +n.ax || t.x; t.aimY = +n.ay || t.y;
-  t.autoFire = !!n.af; t.autoSpin = !!n.as;
+  t.autoFire = !!n.af; t.autoSpin = !!n.as; t.turretsOff = !!n.to;
   if (!t.autoSpin && !C[t.cls].spin) t.angle = Number.isFinite(n.a) ? n.a : Math.atan2(t.aimY - t.y, t.aimX - t.x);
   t.fire = !!n.f; t.repel = !!n.r;
 }

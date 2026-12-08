@@ -91,7 +91,7 @@ function teleport(t, P) {
     const ang = Math.atan2(WORLD / 2 - back.y, WORLD / 2 - back.x);
     p = { x: back.x + Math.cos(ang) * (back.r + 140), y: back.y + Math.sin(ang) * (back.r + 140) };
   } else p = randomSpawn(P.to);   // sem portais (arenas com barreira): um lugar livre da arena
-  t.x = p.x; t.y = p.y; t.vx = t.vy = t.kvx = t.kvy = t.rpx = t.rpy = 0; t.prot = Math.max(t.prot, 180);
+  t.x = p.x; t.y = p.y; t.vx = t.vy = t.kvx = t.kvy = t.rpx = t.rpy = 0; t.prot = Math.max(t.prot, 180); t.zid = zoneIdAt(t.x);
   for (const b of bullets) if (b.owner === t && b.type === 'drone') b.dead = true;
   if (P.to) ZONES[P.to].lastHuman = tick;
 }

@@ -360,7 +360,9 @@ function render() {
   cam.s += (ts - cam.s) * 0.08;
   const s = cam.s, vw = W / 2 / s, vh = H / 2 / s;
   const x0 = cam.x - vw, x1 = cam.x + vw, y0 = cam.y - vh, y1 = cam.y + vh;
-  const inView = e => e.x + e.r * 2 > x0 && e.x - e.r * 2 < x1 && e.y + e.r * 2 > y0 && e.y - e.r * 2 < y1;
+  // só aparece o que está na mesma arena de quem olha: as outras ficam escuras, atrás da barreira
+  const vz = focus ? (focus.zid !== undefined ? focus.zid : zoneIdAt(focus.x)) : -1, sameZ = e => vz < 0 || zoneOf(e) === vz;
+  const inView = e => e.x + e.r * 2 > x0 && e.x - e.r * 2 < x1 && e.y + e.r * 2 > y0 && e.y - e.r * 2 < y1 && sameZ(e);
 
   ctx.fillStyle = COL.out; ctx.fillRect(0, 0, W, H);
   ctx.save();
@@ -369,6 +371,7 @@ function render() {
   for (const Z of ZONES) {   // chão e grade de cada arena visível
     const zx0 = Math.max(Z.x, x0), zx1 = Math.min(Z.x + Z.size, x1), zy0 = Math.max(Z.y, y0), zy1 = Math.min(Z.y + Z.size, y1);
     if (zx0 >= zx1 || zy0 >= zy1) continue;
+    if (vz >= 0 && Z.id !== vz) { ctx.fillStyle = COL.out; ctx.fillRect(Z.x, Z.y, Z.size, Z.size); continue; }   // outra arena: invisível
     ctx.fillStyle = Z.color; ctx.fillRect(Z.x, Z.y, Z.size, Z.size);
     if (!Z.id) { ctx.fillStyle = COL.nest; ctx.fillRect(WORLD / 2 - NEST, WORLD / 2 - NEST, NEST * 2, NEST * 2); }
     ctx.strokeStyle = Z.grid; ctx.lineWidth = 1.5; ctx.beginPath();

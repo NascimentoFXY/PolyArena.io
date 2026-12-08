@@ -40,8 +40,9 @@ function botUpdate(t) {
     if (tick >= ai.moodT) { ai.moodT = tick + 150 + (Math.random() * 120 | 0); ai.mood = Math.random() < P.fight; }
     const myS = t.score + 300, hpF = t.hp / t.maxHp;
     let bestT = null, bestS = -1e9, thD = 1e9, nearD = 1e9, near = null; ai.threat = null;
+    const zi = zoneOf(t);
     for (const o of tanks) {
-      if (o === t || o.dead || o.alpha < 0.35 || o.prot > 0) continue;
+      if (o === t || o.dead || o.alpha < 0.35 || o.prot > 0 || zoneOf(o) !== zi) continue;   // não enxergam através da barreira
       const d = Math.hypot(o.x - t.x, o.y - t.y); if (d > view) continue;
       if (d < nearD) { nearD = d; near = o; }
       const ratio = (o.score + 300) / myS, ohp = o.hp / o.maxHp;
@@ -60,7 +61,7 @@ function botUpdate(t) {
     if (!chosen) {
       let bs = null, bss = -1e9;
       for (const s of shapes) {
-        if (s.boss && t.level < 30) continue;
+        if ((s.boss && t.level < 30) || zoneOf(s) !== zi) continue;
         const d = Math.hypot(s.x - t.x, s.y - t.y); if (d > 1100) continue;
         // farmers evitam formas perto de quem os assusta
         if (ai.threat && Math.hypot(s.x - ai.threat.x, s.y - ai.threat.y) < 500) continue;

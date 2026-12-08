@@ -637,7 +637,7 @@
       hist.push({ q: seq, x: player.x + pend.x, y: player.y + pend.y });
       if (hist.length > 180) hist.shift();
       send({ t: 'in', q: seq, a: r2(player.angle), ix: player.ix, iy: player.iy, ax: Math.round(player.aimX), ay: Math.round(player.aimY),
-        f: player.fire ? 1 : 0, r: player.repel ? 1 : 0, af: player.autoFire ? 1 : 0, as: player.autoSpin ? 1 : 0,
+        f: player.fire ? 1 : 0, r: player.repel ? 1 : 0, af: player.autoFire ? 1 : 0, as: player.autoSpin ? 1 : 0, to: player.turretsOff ? 1 : 0,
         vw: Math.round(W / 2 / cam.s), vh: Math.round(H / 2 / cam.s) });
     }
     // suaviza: anda na direção da posição prevista (última foto + velocidade × tempo)
