@@ -181,6 +181,8 @@ function bulletEscape(bl, body, ox, oy, ov, K) {
   if (!(K > 0)) return;
   bl.escT = tick;   // ainda dentro do alvo: só volta ao trajeto depois de sair
   const k = K * ov * body.mass / (body.mass + bl.mass);
+  // armadilha: empurrada pela normal sem limite de ângulo — pode frear, parar e voltar de costas (e sai mesmo parada lá dentro)
+  if (bl.type === 'trap') { bl.vx = bl.vx * TRAP_PUSH.drag + ox * k; bl.vy = bl.vy * TRAP_PUSH.drag + oy * k; return; }
   const sp = Math.hypot(bl.vx, bl.vy); if (sp < 0.05) return;   // tiro parado lá dentro: fica até gastar a penetração
   const ux = bl.vx / sp, uy = bl.vy / sp, along = ox * ux + oy * uy;
   const px = ox - along * ux, py = oy - along * uy;
@@ -197,7 +199,18 @@ function bulletEscape(bl, body, ox, oy, ov, K) {
 // (causando dano), mas o alvo quase não consegue desviá-las nem empurrá-las.
 // TRAP_PUSH.bullet = quanto tiros as empurram (0 = nada) · TRAP_PUSH.escape = quanto o alvo desvia a armadilha para fora,
 // em relação a um tiro comum (1 = igual a um tiro; menor = mais pesada, entra mais fundo)
-const TRAP_PUSH = { bullet: 0, escape: 0.3 };
+// Empurrão no alvo (tanque, polígono, inimigo): suave e sem impulso — move o alvo um pouco por tick, sem acumular velocidade,
+// então para assim que a armadilha sai e ninguém é ejetado. Força pela profundidade (SDF invertido):
+// borda = TRAP_PUSH.edge × body · centro = body (px por tick), × TRAP_PUSH.on do tipo de alvo (0 = não é empurrado).
+// drag: atrito da armadilha dentro de um alvo (por tick): ela freia lá dentro e é empurrada de volta, de costas, por onde entrou
+const TRAP_PUSH = { bullet: 0, escape: 0.3, drag: 0.85, body: 1.2, edge: 0.15, on: { tank: 1, shape: 1, boss: 0.3, enemy: 0.5 } };
+function trapPushBody(tr, body, ox, oy) {   // (ox, oy): direção da armadilha para o alvo
+  const d = Math.hypot(body.x - tr.x, body.y - tr.y), R = tr.r + body.r;
+  const depth = Math.max(0, Math.min(1, 1 - d / R));   // 0 na borda · 1 no centro
+  const f = TRAP_PUSH.body * (TRAP_PUSH.edge + (1 - TRAP_PUSH.edge) * depth) * (body.kind === 'tank' ? TRAP_PUSH.on.tank : body.E ? TRAP_PUSH.on.enemy : body.boss ? TRAP_PUSH.on.boss : TRAP_PUSH.on.shape);
+  if (!(f > 0)) return;
+  body.x += ox * f; body.y += oy * f;
+}
 const isTrap = e => e.kind === 'bullet' && e.type === 'trap';
 // Drones atingidos por tiros: um empurrão só (no primeiro contato), pequeno e suave.
 // DRONE_PUSH.k = fração do "momento" do tiro passada ao drone (0 = nada) · DRONE_PUSH.max = velocidade máx. do empurrão (px/tick)
@@ -227,8 +240,8 @@ function collide(a, b) {
   const da = dmgFrom(b, a), db = dmgFrom(a, b);
   hurt(a, da, b); hurt(b, db, a);
   // o empurrão acontece uma vez por contato (o dano continua a cada tick enquanto atravessa)
-  if (a.kind === 'bullet' && firstTouch(a, b)) knockback(a, b, nx, ny);
-  if (b.kind === 'bullet' && firstTouch(b, a)) knockback(b, a, -nx, -ny);
+  if (a.kind === 'bullet' && !isTrap(a) && firstTouch(a, b)) knockback(a, b, nx, ny);   // armadilha: sem tranco (empurra suave, trapPushBody)
+  if (b.kind === 'bullet' && !isTrap(b) && firstTouch(b, a)) knockback(b, a, -nx, -ny);
   if (isPlainBullet(a) && isPlainBullet(b)) return;
   // tiro/drone atravessando um tanque: o tanque NÃO é empurrado tick a tick (só o empurrão único do knockback);
   // em troca o tanque empurra o tiro para fora (desvia) e o freia um pouco. Armadilhas continuam sendo obstáculo.
@@ -237,6 +250,7 @@ function collide(a, b) {
     const [bl, tk, s] = bt;
     bulletEscape(bl, tk, s * nx, s * ny, ov, BULLET_ESCAPE.tank * (isTrap(bl) ? TRAP_PUSH.escape : 1));   // s: aponta do tanque para o tiro
     if (bl.type === 'bullet') { bl.vx *= BULLET_DRAG_IN_TANK; bl.vy *= BULLET_DRAG_IN_TANK; }
+    if (isTrap(bl) && tk.prot <= 0) trapPushBody(bl, tk, -s * nx, -s * ny);   // armadilha empurra o tanque para fora, suave
     return;
   }
   // tiro (projétil/drone/armadilha) encostado num alvo: o alvo só é empurrado conforme BULLET_PUSH (o tiro segue normal)
@@ -245,7 +259,8 @@ function collide(a, b) {
     const fa = ab ? 1 : bulletPushOf(a), fb = bb ? 1 : bulletPushOf(b);
     const proj = e => isPlainBullet(e) || isTrap(e);   // armadilha = projétil pesado
     if (proj(a) || proj(b)) {   // projétil numa forma: empurra a forma e é empurrado para fora dela (a armadilha, bem menos)
-      push(a, b, nx, ny, ov, OVERLAP_PUSH_K, isTrap(a) ? 0 : fa, isTrap(b) ? 0 : fb);
+      if (isTrap(a)) trapPushBody(a, b, nx, ny); else if (isTrap(b)) trapPushBody(b, a, -nx, -ny);   // armadilha: empurrão suave pela profundidade
+      else push(a, b, nx, ny, ov, OVERLAP_PUSH_K, fa, fb);
       const pa = proj(a), bl = pa ? a : b, k = BULLET_ESCAPE.shape * (isTrap(bl) ? TRAP_PUSH.escape : 1);
       if (pa) bulletEscape(a, b, -nx, -ny, ov, k); else bulletEscape(b, a, nx, ny, ov, k);
     }

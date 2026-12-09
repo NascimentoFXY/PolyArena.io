@@ -11,7 +11,7 @@
 //   CORREÇÃO (1.0.0 → 1.0.1) para consertos e ajustes pequenos;
 //   MENOR    (1.0.1 → 1.1.0) para novidades (tanques, inimigos, recursos);
 //   MAIOR    (1.1.0 → 2.0.0) para mudanças grandes que quebram saves ou o online entre versões.
-const GAME_VERSION = '1.4.1';
+const GAME_VERSION = '1.4.2';
 // ENGINE = versão de criação (editores, ADM, saves no computador). O jogo publicado (pasta jogo/, gerada por
 // ferramentas/gerar.py) define window.POLYTANK_GAME = true: sem editores/ADM, e tanques/inimigos/formas vêm
 // congelados dos arquivos dados-*.js.
