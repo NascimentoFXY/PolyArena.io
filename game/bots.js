@@ -28,9 +28,10 @@ function botUpdate(t) {
   if (tick % 60 === t.id % 60 && canUpgrade(t)) t.setClass(pick(upgradeOptions(t)));
   else if (tick % 60 === (t.id + 30) % 60 && hullOptions(t).length) t.setHull(pick(hullOptions(t)));
   if (ai.target && (ai.target.dead || ai.target.hp <= 0)) ai.target = null;
-  const view = VIEW_W * 0.47 * cls.fov * (1 + growthLevel(t.level) * FOV_PER_LEVEL * 0.8);   // ~ metade da largura que um jogador vê
+  const view = VIEW_W * 0.47 * cls.fov * (1 + (fovMul(t.level) - 1) * 0.8);   // ~ metade da largura que um jogador vê
   const gun = mainGun(cls);
-  if ((tick + t.id) % 3 === 0) { const k = P.dodge * (0.5 + ai.skill * 0.5); [ai.dodgeX, ai.dodgeY] = k > 0.05 ? botDodge(t, k) : [0, 0]; }
+  const D = BOT_DIFF[BOT_DIFFICULTY] || BOT_DIFF.normal;
+  if ((tick + t.id) % 3 === 0) { const k = P.dodge * (0.5 + ai.skill * 0.5) * D.dodge; [ai.dodgeX, ai.dodgeY] = k > 0.05 ? botDodge(t, k) : [0, 0]; }
 
   if (--ai.think <= 0) {
     ai.think = 8 + (Math.random() * 10 | 0);
@@ -42,7 +43,7 @@ function botUpdate(t) {
     let bestT = null, bestS = -1e9, thD = 1e9, nearD = 1e9, near = null; ai.threat = null;
     const zi = zoneOf(t);
     for (const o of tanks) {
-      if (o === t || o.dead || o.alpha < 0.35 || o.prot > 0 || zoneOf(o) !== zi) continue;   // não enxergam através da barreira
+      if (o === t || o.dead || o.team === t.team || levelShield(o, t) || o.alpha < 0.35 || o.prot > 0 || zoneOf(o) !== zi) continue;   // não enxergam através da barreira
       const d = Math.hypot(o.x - t.x, o.y - t.y); if (d > view) continue;
       if (d < nearD) { nearD = d; near = o; }
       const ratio = (o.score + 300) / myS, ohp = o.hp / o.maxHp;
@@ -58,6 +59,11 @@ function botUpdate(t) {
     }
     ai.threatD = thD;
     let chosen = bestT;
+    // Dominação: bots fortes o bastante vão atrás dos dominadores que não são do time deles
+    if (!chosen && MODE().dom && t.level >= 20 && ai.mood) {
+      let bd = 3200;
+      for (const d of tanks) if (d.dom && d.team !== t.team) { const dd = Math.hypot(d.x - t.x, d.y - t.y); if (dd < bd) { bd = dd; chosen = d; } }
+    }
     if (!chosen) {
       let bs = null, bss = -1e9;
       for (const s of shapes) {
@@ -95,6 +101,7 @@ function botUpdate(t) {
   }
   { const mm = Math.hypot(mx, my); if (mm > 1) { mx /= mm; my /= mm; } }
   mx += ai.dodgeX * 2; my += ai.dodgeY * 2;   // desvio de projéteis por cima do resto
+  { const [bx, by] = baseAvoid(t); mx += bx; my += by; }   // não entra na base do outro time
   const m = 250;
   if (t.x < Z.x + m) mx += 1.5; if (t.x > Z.x + Z.size - m) mx -= 1.5; if (t.y < Z.y + m) my += 1.5; if (t.y > Z.y + Z.size - m) my -= 1.5;
   t.ix = mx; t.iy = my;
@@ -103,11 +110,14 @@ function botUpdate(t) {
     const bs = Math.max(2, t.bSpeed * (gun ? gun.speed : 1) * (gun && gun.type === 'drone' ? 0.45 : BULLET_SPEED_MUL));
     let ax = aimT.x, ay = aimT.y;
     const d = Math.hypot(ax - t.x, ay - t.y), tt = d / bs;
-    ax += (aimT.vx || 0) * tt * ai.lead; ay += (aimT.vy || 0) * tt * ai.lead;
-    const wobble = Math.sin(tick * 0.05 + t.id) * 0.12 * (1 - ai.skill);
+    ax += (aimT.vx || 0) * tt * ai.lead * D.lead; ay += (aimT.vy || 0) * tt * ai.lead * D.lead;
+    // erro de mira: oscila devagar (cada bot no seu ritmo); maior nas dificuldades mais fáceis
+    const wobble = Math.sin(tick * 0.05 + t.id) * 0.12 * (1 - ai.skill)
+      + D.err * (Math.sin(tick * 0.023 + t.id * 1.7) + 0.5 * Math.sin(tick * 0.071 + t.id * 0.9));
     const want = Math.atan2(ay - t.y, ax - t.x) + wobble;
-    if (!cls.spin) t.angle += angDiff(t.angle, want) * 0.3;
-    t.aimX = ax; t.aimY = ay;
-    t.fire = d < view * 0.9 && (cls.spin || Math.abs(angDiff(t.angle, want)) < 0.5);
+    if (!cls.spin) t.angle += angDiff(t.angle, want) * D.turn;
+    const ex = t.x + Math.cos(want) * d, ey = t.y + Math.sin(want) * d;   // aponta para onde mira (com o erro), não para o alvo exato
+    t.aimX = ex; t.aimY = ey;
+    t.fire = d < view * 0.9 * D.range && (cls.spin || Math.abs(angDiff(t.angle, want)) < 0.5);
   } else { t.fire = false; if (!cls.spin) t.angle += 0.01; }
 }

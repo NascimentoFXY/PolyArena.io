@@ -11,7 +11,7 @@
 //   CORREÇÃO (1.0.0 → 1.0.1) para consertos e ajustes pequenos;
 //   MENOR    (1.0.1 → 1.1.0) para novidades (tanques, inimigos, recursos);
 //   MAIOR    (1.1.0 → 2.0.0) para mudanças grandes que quebram saves ou o online entre versões.
-const GAME_VERSION = '1.3.0';
+const GAME_VERSION = '1.4.0';
 // ENGINE = versão de criação (editores, ADM, saves no computador). O jogo publicado (pasta jogo/, gerada por
 // ferramentas/gerar.py) define window.POLYTANK_GAME = true: sem editores/ADM, e tanques/inimigos/formas vêm
 // congelados dos arquivos dados-*.js.
@@ -61,7 +61,7 @@ const BULLET_SPEED_MUL = 0.57, BULLET_LIFE = 140, BULLET_VS_TANK = 0.605, TANK_H
 const BODY_VS = { tank: 1, shape: 4 / 6, bullet: 1.84 }, BULLET_VS_BULLET = 0.6, HYPER_REGEN_AFTER = 1800, HYPER_REGEN = 0.12;
 // ---- Câmera (configure aqui) ----
 // VIEW_W × VIEW_H: área do mundo visível no nível 1 (antes 1800 × 1000). Menor = tudo maior na tela.
-// Com 900 × 500 o tanque inicial ocupa o dobro da tela de antes. A visão cresce com o nível (FOV_PER_LEVEL) e a classe (fov).
+// Com 900 × 500 o tanque inicial ocupa o dobro da tela de antes. A visão cresce com o nível (GROWTH_CFG) e a classe (fov).
 // GRID_SIZE: lado de cada quadrado da grade do chão (o tanque inicial tem 44 de diâmetro = 2 quadrados)
 const VIEW_W = 1500, VIEW_H = 1200, GRID_SIZE = 22;
 const RECOIL_K = 0.285, RECOIL_RAMP = 0.06, RECOIL_DRAG = 0.97, MOVE_DRAG = 0.97;
@@ -85,12 +85,21 @@ const bulletPushOf = e => e.kind === 'tank' ? BULLET_PUSH.tank : e.E ? BULLET_PU
 //     fração por tick (0,07 ≈ 90% de volta em ~30 ticks; 0 = segue desviado). Nunca anda para trás em relação ao disparo.
 const BULLET_ESCAPE = { tank: 0.05, shape: 0.05 }, BULLET_ESCAPE_ALONG = 0.5, BULLET_DRAG_IN_TANK = 0.97, BULLET_RETURN = 0.07, BULLET_MAX_DEFLECT = Math.PI / 4;   // desvio máximo: 45° da direção do disparo
 // o tanque fica mais pesado (mais inércia) conforme sobe de nível: 0,95 no nível 1 → ~0,962 no 150 → ~0,973 no 1500
-// ---- Crescimento do tanque (configure aqui) ----
-// GROWTH_MAX_LEVEL: nível em que o tanque para de crescer (tamanho, visão e lentidão)
-// GROWTH_PER_LEVEL: quanto o raio cresce por nível (0.02 = +2% do tamanho inicial por nível; no nível 90 fica 2,78×)
-// FOV_PER_LEVEL: quanto a visão (zoom da câmera) aumenta por nível, para o tanque não tomar a tela
-const GROWTH_MAX_LEVEL = 300, GROWTH_PER_LEVEL = 0.01, FOV_PER_LEVEL = 0.006;
+// ---- Crescimento do tanque e da câmera (configure aqui) ----
+// Duas faixas: do nível 1 até 'until' (45) e acima dele (até 'maxLevel', onde tudo para de crescer).
+// size*: quanto o raio cresce por nível (0.01 = +1% do tamanho inicial por nível) · fov*: quanto a visão (câmera) abre por nível
+//   nível 45 = 1,44× o tamanho do nível 1; acima, com sizeHigh 0.002: nível 100 = 1,55× · 500 = 2,35×
+const GROWTH_CFG = {
+  until: 45, sizeLow: 0.01, fovLow: 0.004,   // até o nível 45: +1% de tamanho por nível
+  sizeHigh: 0.001, fovHigh: 0.0008,           // acima do 45 (configurável)
+  maxLevel: 1000,                             // para de crescer aqui (tamanho, visão e lentidão)
+};
+const GROWTH_MAX_LEVEL = GROWTH_CFG.maxLevel;
 const growthLevel = lv => Math.min(lv || 1, GROWTH_MAX_LEVEL);
+// soma por faixa: níveis até 'until' contam com o valor Low, os de cima com o High
+const growthSum = (lv, low, high) => { const L = growthLevel(lv) - 1, U = GROWTH_CFG.until - 1; return Math.min(L, U) * low + Math.max(0, L - U) * high; };
+const sizeMul = lv => 1 + growthSum(lv, GROWTH_CFG.sizeLow, GROWTH_CFG.sizeHigh);   // tamanho do tanque × (nível 1 = 1)
+const fovMul = lv => 1 + growthSum(lv, GROWTH_CFG.fovLow, GROWTH_CFG.fovHigh);      // visão da câmera × (nível 1 = 1)
 const moveDragFor = lv => MOVE_DRAG + 0.025 * (1 - 1 / (1 + Math.max(0, (lv || 1) - 1) / 150));
 // Penetração: a forma tira res × K de "vida" do projétil por tick enquanto ele está dentro dela.
 // O último tick dentro da forma causa dano proporcional ao que sobrou do projétil.
@@ -111,7 +120,23 @@ const STAT_MAX = 7;
 // Modo "Sem limites" (Configurar partida): atributos sem teto, pontos sem teto e nível até UNCAPPED_MAX_LEVEL
 const unlimited = () => MATCH.mode === 'unlimited';
 function statCap() { return unlimited() ? Infinity : STAT_MAX; }
-function levelCap() { return SETTINGS.uncapped || unlimited() ? UNCAPPED_MAX_LEVEL : BASE_MAX_LEVEL; }
+// ---------- Modos de jogo (escolhidos ao entrar na partida; veja game/modes.js) ----------
+// cap: nível máximo · arenas: as arenas de nível (à direita) ficam abertas · teams: 2 times (Azul × Vermelho)
+// invite: dá para convidar jogadores para o seu time · dom: Dominação (4 dominadores nos cantos do mapa)
+// levelGap: tanques com essa diferença de nível (ou mais) não se machucam — o forte não mata o fraco (0 = desligado)
+const GAME_MODES = {
+  padrao: { name: 'Padrão', desc: 'Todos contra todos, até o nível 45. Sem arenas.', cap: 45 },
+  arena: { name: 'Modo Arena', desc: 'Todos contra todos, até o nível 10000, com as arenas de nível.', cap: UNCAPPED_MAX_LEVEL, arenas: true, levelGap: 50 },
+  arena_times: { name: 'Arena com Times', desc: 'Azul × Vermelho, até o nível 10000, com as arenas. Convide jogadores para o seu time (Y).', cap: UNCAPPED_MAX_LEVEL, arenas: true, teams: true, invite: true, levelGap: 50 },
+  padrao_times: { name: 'Padrão com Times', desc: 'Azul × Vermelho, até o nível 45. Cada time nasce na sua base.', cap: 45, teams: true },
+  dominacao: { name: 'Dominação com Times', desc: 'Azul × Vermelho, até o nível 45. Vence quem dominar as 4 torretas dos cantos do mapa.', cap: 45, teams: true, dom: true },
+};
+let GAME_MODE = GAME_MODES[localStorage.getItem('polytank-mode')] ? localStorage.getItem('polytank-mode') : 'padrao';
+const MODE = () => GAME_MODES[GAME_MODE] || GAME_MODES.padrao;
+function levelCap() { return MODE().cap; }
+// times (números negativos: nunca coincidem com o id de um tanque, que é o "time" de cada um no todos contra todos)
+const TEAM_BLUE = -1, TEAM_RED = -2, TEAM_NEUTRAL = -3;
+const TEAMS = { [TEAM_BLUE]: { name: 'Azul', color: '#3db4e6' }, [TEAM_RED]: { name: 'Vermelho', color: '#ee6b5a' }, [TEAM_NEUTRAL]: { name: 'Neutro', color: '#a3abb8' } };
 const STATS = [
   ['Regeneração', '#e8a55c'],
   ['Vida Máxima', '#e8607a'],

@@ -13,7 +13,7 @@ function notify(t, text, color) {
 // (por arena: cada arena tem o próprio placar)
 function leaderboardList(z = zoneIdAt(cam.x)) {
   if (NET.client) return NET.lb;
-  return tanks.filter(t => zoneIdAt(t.x) === z).sort((a, b) => b.score - a.score).slice(0, 10).map(t => ({ id: t.id, name: t.name, score: t.score, x: t.x, y: t.y }));
+  return tanks.filter(t => !t.dom && zoneIdAt(t.x) === z).sort((a, b) => b.score - a.score).slice(0, 10).map(t => ({ id: t.id, name: t.name, score: t.score, x: t.x, y: t.y, color: teamsOn() ? t.color : undefined }));
 }
 function bigHexes(z = zoneIdAt(cam.x)) { return NET.client ? NET.hexes.map(([x, y, c]) => ({ x, y, color: c })) : shapes.filter(s => s.boss && (s.z || 0) === z); }
 
@@ -33,6 +33,7 @@ function drawUIScaled() {
   ctx.globalAlpha = 1;
   drawLeaderboard();
   drawMinimap();
+  drawModeUI();   // Dominação, time, faixa de vitória
   if (!playing()) return;
   const p = player;
   // barra inferior
@@ -164,7 +165,7 @@ function drawLeaderboard() {
   const top = Math.max(1, list[0] ? list[0].score : 1);
   for (const t of list) {
     rrect(x, y, w, 20, 10); ctx.fillStyle = '#0b0e15b0'; ctx.fill();
-    rrect(x + 2, y + 2, Math.max(16, (w - 4) * t.score / top), 16, 8); ctx.fillStyle = player && t.id === player.id ? COL.player : COL.enemy; ctx.fill();
+    rrect(x + 2, y + 2, Math.max(16, (w - 4) * t.score / top), 16, 8); ctx.fillStyle = t.color || (player && t.id === player.id ? COL.player : COL.enemy); ctx.fill();
     text(`${t.name || 'Tanque sem nome'} - ${fmt(t.score)}`, x + w / 2, y + 10, 12);
     y += 23;
   }
@@ -175,9 +176,10 @@ function drawMinimap() {
   const mx = v => x + (v - Z.x) * k, my = v => y + (v - Z.y) * k;
   ctx.fillStyle = '#0b0e15b8'; ctx.fillRect(x, y, size, size);
   if (!Z.id) { ctx.fillStyle = '#2a2440'; ctx.fillRect(mx(WORLD / 2 - NEST), my(WORLD / 2 - NEST), NEST * 2 * k, NEST * 2 * k); }
+  drawMinimapMode(mx, my, k);   // bases e dominadores
   ctx.strokeStyle = Z.id ? Z.portal : '#3a4660'; ctx.lineWidth = 2; ctx.strokeRect(x, y, size, size);
   if (Z.id) text(Z.name, x + size / 2, y - 12, 13, Z.portal);
-  { const N = zoneById(Z.id + 1), lock = !playing() || player.level < N.req, a = Math.max(0, (N.y - Z.y) * k), b = Math.min(size, (N.y + N.size - Z.y) * k);   // barreira para a próxima arena
+  if (MODE().arenas) { const N = zoneById(Z.id + 1), lock = !playing() || player.level < N.req, a = Math.max(0, (N.y - Z.y) * k), b = Math.min(size, (N.y + N.size - Z.y) * k);   // barreira para a próxima arena
     ctx.strokeStyle = lock ? '#ee6b5a' : N.portal; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x + size - 1, y + a); ctx.lineTo(x + size - 1, y + b); ctx.stroke(); }
   for (const P of PORTALS) {
     if (zoneIdAt(P.x) !== Z.id) continue;

@@ -8,6 +8,19 @@ Jogo de tanques no navegador: destrua polígonos, suba de nível, evolua seu tan
 - **No Windows:** baixe o `Polytank.exe` (em *Releases*) e abra com dois cliques. O jogo abre no navegador.
   Se o Windows avisar, clique em "Mais informações → Executar assim mesmo".
 
+## Modos de jogo
+
+Escolha no menu inicial, junto com a dificuldade dos bots (Fácil, Normal, Difícil ou Impossível):
+
+- **Padrão** — todos contra todos, até o nível 45, sem arenas.
+- **Modo Arena** — todos contra todos, até o nível 10000, com as arenas de nível à direita do mapa.
+- **Arena com Times** — Azul × Vermelho com as arenas; convide jogadores para o seu time (**Y**).
+- **Padrão com Times** — Azul × Vermelho, até o nível 45. Cada time nasce na sua base.
+- **Dominação com Times** — 4 dominadores nos cantos do mapa: destrua um para conquistá-lo para o seu time.
+  O time que dominar os 4 vence e a rodada recomeça.
+
+Nos modos com arenas, tanques com 50 níveis ou mais de diferença não se machucam.
+
 ## Jogar online com amigos (sem instalar nada)
 
 1. Abra o site e clique em **Criar sala**. O link da sala é copiado automaticamente
@@ -30,4 +43,4 @@ Abra o `Polytank.exe` (ou, com Python instalado, rode `py server.py` nesta pasta
 - **Botão direito** — repelir drones
 - **E** — tiro automático (**Shift + E** — liga/desliga torretas automáticas) · **C** — giro automático
 - **1–8** — melhorar atributos · **M + 1–8** — atributo automático (**M + 0** desliga todos)
-- **O** — autodestruição
+- **Y** — times e convites (Arena com Times) · **O** — autodestruição

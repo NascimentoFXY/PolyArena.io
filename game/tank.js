@@ -18,6 +18,7 @@ class Tank {
     this.skipKey = ''; this.path = ['recruta']; this.kills = 0;
     this.hull = 'base'; this.hullPath = ['base']; this.hullSkip = ''; this.hcd = []; this.hkick = []; this.tAim = []; this.hTgt = null; this.hThink = 0;
     this.recalc(); this.hp = this.maxHp;
+    if (teamsOn()) assignTeam(this, null);   // modos com times: entra no time com menos gente, na base dele
   }
   // bonusPts: pontos extras dados pelo ADM ("Maximizar todos"), para os atributos não ficarem com pontos negativos
   get points() { return pointsForLevel(this.level) + (this.bonusPts || 0) - this.stats.reduce((a, b) => a + b, 0); }
@@ -27,7 +28,7 @@ class Tank {
     const boost = levelBonus(this.level), s = this.stats, c = C[this.cls], H = hullOf(this), A = this.admMul;
     const M = c.mult.map((v, i) => v * H.mult[i] * (A ? A[i] : 1) * (i === 0 || i === 3 || i === 6 || i === 7 ? 1 : boost));
     const lv = growthLevel(this.level);   // tamanho/visão/lentidão param de crescer em GROWTH_MAX_LEVEL
-    this.r = 22 * (1 + (lv - 1) * GROWTH_PER_LEVEL) * (c.size || 1) * H.size;
+    this.r = 22 * sizeMul(this.level) * (c.size || 1) * H.size;   // GROWTH_CFG (core.js): +1%/nível até o 45, configurável acima
     this.maxDr = (c.maxDrones || 0) + H.drones;
     const oldMax = this.maxHp || 1;
     this.maxHp = Math.max(1, (50 + (this.level - 1) * 2 + 20 * s[1]) * M[1]);
@@ -138,10 +139,13 @@ function spawnShape(zi = 0) {
   let r = Math.random() * (nest ? nestW : fieldW), ti = -1;
   for (let i = 0; i < SHAPE_T.length; i++) { const T = SHAPE_T[i]; if (!ok(T, i)) continue; r -= nest ? T.wn : wOf(T); if (r <= 0) { ti = i; break; } }
   if (ti < 0) return;
-  let x, y;
-  if (nest) { x = WORLD / 2 + rand(-NEST, NEST); y = WORLD / 2 + rand(-NEST, NEST); }
-  else do { x = rand(Z.x + 60, Z.x + Z.size - 60); y = rand(Z.y + 60, Z.y + Z.size - 60); } while (!zi && inNest(x, y));
+  let x, y, k = 0;
   const T = SHAPE_T[ti];
+  do {   // nunca em cima de um jogador (tenta outro lugar; se não achar, esta forma fica para depois)
+    if (++k > 12) return;
+    if (nest) { x = WORLD / 2 + rand(-NEST, NEST); y = WORLD / 2 + rand(-NEST, NEST); }
+    else do { x = rand(Z.x + 60, Z.x + Z.size - 60); y = rand(Z.y + 60, Z.y + Z.size - 60); } while (!zi && inNest(x, y));
+  } while (nearHuman(x, y, T.r, zi));
   shapes.push({
     id: nextId++, kind: 'shape', team: 0, ti, z: zi, x, y, vx: 0, vy: 0, r: T.r, hp: T.hp * Z.hp, maxHp: T.hp * Z.hp, xp: T.xp * Z.xp, res: T.res, touch: T.touch,
     sides: T.sides, color: T.color, name: T.name, boss: T.boss, angle: rand(0, TAU), spin: rand(-0.008, 0.008), drift: rand(0, TAU),
@@ -192,21 +196,23 @@ function updateGuns(t) {
   });
   for (let i = 0; i < t.kick.length; i++) if (t.kick[i]) t.kick[i] *= 0.8;
 }
-// Torretas do corpo: miram sozinhas (inimigo mais perto; sem inimigo, a forma mais perto), seguem a mira ou giram
-function hullTarget(t, range) {
-  let best = null, bd = range * range;
-  const zi = zoneOf(t);
-  for (const o of tanks) {
-    if (o === t || o.dead || o.hp <= 0 || o.team === t.team || o.alpha < 0.3 || zoneOf(o) !== zi) continue;
-    const dx = o.x - t.x, dy = o.y - t.y, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = o; }
-  }
-  if (best) return best;
-  bd = range * range * 0.6;
-  for (const o of shapes) {
-    if (o.dead || o.hp <= 0 || zoneOf(o) !== zi) continue;
-    const dx = o.x - t.x, dy = o.y - t.y, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = o; }
-  }
-  return best;
+// Torretas do corpo: miram sozinhas, seguem a mira ou giram.
+// Automáticas: o tanque escolhe até TURRET_TARGETS alvos (os tanques inimigos mais perto; sem tanque, as formas
+// mais perto) e CADA torreta mira o desses alvos que está mais perto DELA — torretas de lados diferentes
+// atiram em alvos diferentes ao mesmo tempo.
+const TURRET_TARGETS = 5;
+function hullTargets(t, range) {
+  const zi = zoneOf(t), near = (list, r2, skip) => {
+    const out = [];
+    for (const o of list) {
+      if (o.dead || o.hp <= 0 || zoneOf(o) !== zi || skip(o)) continue;
+      const dx = o.x - t.x, dy = o.y - t.y, d = dx * dx + dy * dy;
+      if (d < r2) out.push([d, o]);
+    }
+    return out.sort((a, b) => a[0] - b[0]).slice(0, TURRET_TARGETS).map(it => it[1]);
+  };
+  const foes = near(tanks, range * range, o => o === t || o.team === t.team || o.alpha < 0.3 || levelShield(o, t));
+  return foes.length ? foes : near(shapes, range * range * 0.6, () => false);
 }
 // cada cópia de elemento tem a própria mira (t.tAim[i]); auto = mira no alvo a partir da própria posição
 // parada (sem alvo, prévias): ângulo do elemento em relação à frente do tanque
@@ -214,11 +220,12 @@ const idleAim = (sl, ang) => ang + sl.rot;
 function updateHull(t) {
   const h = hullOf(t), slots = h.slots; if (!slots.length) return;
   if (!Array.isArray(t.tAim) || t.tAim.length !== slots.length) t.tAim = slots.map(sl => idleAim(sl, t.angle));
-  let tgt = null;
+  let tgts = [];
   if (h.autoAim && !t.turretsOff) {
-    if (t.hTgt && (t.hTgt.dead || t.hTgt.hp <= 0)) t.hTgt = null;
-    if (--t.hThink <= 0) { t.hThink = 8; t.hTgt = hullTarget(t, 560 * (C[t.cls].fov || 1) + t.r * 4); }
-    tgt = t.hTgt;
+    if (!Array.isArray(t.hTgt)) t.hTgt = [];
+    t.hTgt = t.hTgt.filter(o => !o.dead && o.hp > 0);
+    if (--t.hThink <= 0) { t.hThink = 8; t.hTgt = hullTargets(t, 560 * (C[t.cls].fov || 1) + t.r * 4); }
+    tgts = t.hTgt;
   }
   const c = Math.cos(t.angle), s = Math.sin(t.angle), manual = t.fire || t.autoFire, live = t.prot <= 0;
   const ox = [], oy = [], fire = [];
@@ -227,7 +234,12 @@ function updateHull(t) {
     let want = idleAim(sl, t.angle), snap = true, f = false;
     if (sl.kind === 'turret') {
       if (sl.aim === 'auto' && t.turretsOff) { snap = false; want = t.angle; }   // Shift+E: torretas automáticas desligadas (apontam para a frente, sem atirar)
-      else if (sl.aim === 'auto') { snap = false; if (tgt) { want = Math.atan2(tgt.y - oy[i], tgt.x - ox[i]) + (sl.center ? sl.off : 0); f = live; } else want = t.tAim[i]; }
+      else if (sl.aim === 'auto') {
+        snap = false;
+        let tgt = null, bd = Infinity;   // o alvo mais perto desta torreta
+        for (const o of tgts) { const d = (o.x - ox[i]) ** 2 + (o.y - oy[i]) ** 2; if (d < bd) { bd = d; tgt = o; } }
+        if (tgt) { want = Math.atan2(tgt.y - oy[i], tgt.x - ox[i]) + (sl.center ? sl.off : 0); f = live; } else want = t.tAim[i];
+      }
       else if (sl.aim === 'spin') { snap = false; want = t.tAim[i] + 0.06; f = live; }
       else { snap = false; f = manual; }   // segue a mira do tanque (com o ângulo do elemento)
     }

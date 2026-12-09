@@ -69,20 +69,32 @@ function spawnEnemy(zi, at = null, hunt = null, force = null) {
     for (const it of list) { roll -= it[2]; if (roll <= 0) { pick = it; break; } }
   }
   const [E, ei] = pick, M = Z.e, r = E.r * M.size;
+  // entrada da arena (primeira faixa à esquerda, ARENA_CFG.safeEntry): nenhum inimigo nasce ali, quem chega pela barreira não é atacado na hora
+  const xMin = Z.x + (zi > 0 ? Z.size * ARENA_CFG.safeEntry : 0) + r;
   let x, y;
   if (force) { x = Math.max(Z.x + r, Math.min(Z.x + Z.size - r, force.x)); y = Math.max(Z.y + r, Math.min(Z.y + Z.size - r, force.y)); }
-  else if (at) { x = Math.max(Z.x + r, Math.min(Z.x + Z.size - r, at.x + rand(-260, 260))); y = Math.max(Z.y + r, Math.min(Z.y + Z.size - r, at.y + rand(-260, 260))); }
-  else for (let k = 0; k < 20; k++) {
-    x = rand(Z.x + 300, Z.x + Z.size - 300); y = rand(Z.y + 300, Z.y + Z.size - 300);
-    if (tanks.every(t => t.isBot || Math.hypot(t.x - x, t.y - y) > 1100)) break;
+  else if (at) {   // perto de 'at', mas nunca em cima de um jogador
+    for (let k = 0; k < 16; k++) {
+      const a = rand(0, TAU), d = (at.r || 0) + r + rand(SPAWN_CLEAR + 50, SPAWN_CLEAR + 350);
+      x = Math.max(xMin, Math.min(Z.x + Z.size - r, at.x + Math.cos(a) * d)); y = Math.max(Z.y + r, Math.min(Z.y + Z.size - r, at.y + Math.sin(a) * d));
+      if (!nearHuman(x, y, r, zi)) break;
+    }
+    if (nearHuman(x, y, r, zi)) return null;
+  }
+  else {
+    for (let k = 0; k < 20; k++) {
+      x = rand(Math.max(Z.x + 300, xMin), Z.x + Z.size - 300); y = rand(Z.y + 300, Z.y + Z.size - 300);
+      if (tanks.every(t => t.isBot || Math.hypot(t.x - x, t.y - y) > 1100)) break;
+    }
+    if (nearHuman(x, y, r, zi)) return null;   // nenhum lugar livre agora: nasce depois
   }
   const s = {
     id: nextId++, kind: 'shape', team: 0, ti: -1, en: ei, E, z: zi, x, y, hx: x, hy: y, vx: force ? force.vx : 0, vy: force ? force.vy : 0, r, hp: E.hp * M.hp, maxHp: E.hp * M.hp,
-    xp: E.xp * M.xp * (force ? force.xpMul : 1), gen: force ? force.gen : 0, res: E.res * Math.sqrt(M.hp), touch: E.touch * M.dmg, sides: E.sides, color: E.color, name: E.name, boss: r >= 80,
+    xp: E.xp * M.xp * (force ? force.xpMul : 1), gen: force ? force.gen : 0, res: E.res * Math.sqrt(M.hp), touch: E.touch * M.body, sides: E.sides, color: E.color, name: E.name, boss: r >= 80,
     angle: rand(0, TAU), spin: 0, drift: 0, mass: r * r * 3, flash: 0, dead: false, fade: 0,
     spd: E.speed * M.speed, aggro: E.aggro * M.aggro, horde: !!hunt, angry: hunt, angryT: hunt ? tick + 1e6 : 0,
     // o que o shoot() precisa (o inimigo atira como um tanque)
-    bDmg: 4 * M.dmg * E.dmg, bPen: 6 * M.pen * E.pen, bSpeed: 5.25 / BULLET_SPEED_MUL * E.bspeed,   // tiro dos inimigos: 5,25 por tick (como no balanceamento das arenas)
+    bDmg: 4 * M.dmg * E.dmg, bPen: 6 * M.pen * E.pen, bSpeed: 5.25 / BULLET_SPEED_MUL * E.bspeed * M.bspeed,   // tiro dos inimigos: 5,25 por tick (como no balanceamento das arenas)
     reloadT: 30 * E.reload, cd: [], kick: [], rpx: 0, rpy: 0, prot: 0, lastShot: 0, droneCount: 0,
     think: 0, tgt: null, strafe: Math.random() < 0.5 ? 1 : -1, wx: x, wy: y,
     maxDr: E.maxDr, hcd: [], hkick: [], tAim: null, lcd: [], kids: [], fire: false, aimX: x, aimY: y,

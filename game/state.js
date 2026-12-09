@@ -120,13 +120,31 @@ function pickPersona() {
   return 'casual';
 }
 
+// Nada nasce em cima de um jogador: tanques, formas e inimigos novos ficam a pelo menos SPAWN_CLEAR
+// (além dos raios) de qualquer tanque controlado por gente (o jogador local e os do online).
+const SPAWN_CLEAR = 250;
+function nearHuman(x, y, r = 0, zi = null, gap = SPAWN_CLEAR) {
+  for (const t of tanks) {
+    if (t.isBot || t.dead || (zi !== null && zoneOf(t) !== zi)) continue;
+    if (Math.hypot(t.x - x, t.y - y) < (t.r || 0) + r + gap) return true;
+  }
+  return false;
+}
 function randomSpawn(zi = 0) {
   const Z = ZONES[zi];
-  for (let k = 0; k < 30; k++) {
+  let best = null, bestD = -1;
+  for (let k = 0; k < 40; k++) {
     const x = rand(Z.x + 200, Z.x + Z.size - 200), y = rand(Z.y + 200, Z.y + Z.size - 200);
     if (!zi && inNest(x, y)) continue;
     if (PORTALS.some(P => Math.hypot(P.x - x, P.y - y) < P.r + 300)) continue;
-    if (tanks.every(t => Math.hypot(t.x - x, t.y - y) > 900)) return { x, y };
+    let d = Infinity; for (const t of tanks) if (!t.dead) d = Math.min(d, Math.hypot(t.x - x, t.y - y));
+    if (d > 900) return { x, y };
+    if (d > bestD && !nearHuman(x, y, 60, zi)) { best = { x, y }; bestD = d; }   // sem lugar ideal: o mais longe de todos
+  }
+  if (best) return best;
+  for (let k = 0; k < 40; k++) {   // arena lotada: ao menos longe dos jogadores
+    const x = rand(Z.x + 200, Z.x + Z.size - 200), y = rand(Z.y + 200, Z.y + Z.size - 200);
+    if (!nearHuman(x, y, 60, zi)) return { x, y };
   }
   return { x: rand(Z.x + 200, Z.x + 1200), y: rand(Z.y + 200, Z.y + Z.size - 200) };
 }

@@ -6,6 +6,7 @@
 // Arenas só ganham bots e formas enquanto há (ou houve nos últimos 30 s) um jogador humano lá dentro.
 function zoneMaintain(zc, ec) {
   if (tick % 30) return;
+  if (!MODE().arenas) return;   // modo sem arenas: elas ficam vazias
   const humans = ZONES.map(() => 0); for (const Z of ZONES) Z.top = 0;
   for (const t of tanks) if (!t.isBot && !t.dead) {
     const z = zoneIdAt(t.x), Z = ZONES[z]; humans[z] = (humans[z] || 0) + 1; Z.top = Math.max(Z.top, t.score);

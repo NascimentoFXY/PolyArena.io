@@ -12,14 +12,14 @@ const ARENA_CFG = {
   // ---- RITMO: uma arena a cada 'levelsPerArena' níveis (100, 200, 300…) ----
   levelsPerArena: 100,
   req: i => ARENA_CFG.levelsPerArena * i,                  // nível para atravessar a barreira
-  // conteúdo (tamanho da arena, inimigos que aparecem — campo "a partir da arena" do editor —, raros, hordas,
+  // conteúdo (tamanho da arena, raros, hordas,
   // tamanho/velocidade/atenção dos inimigos) equivale ao da antiga arena 3·i: Arena 1 = antiga 3 · Arena 5 = antiga 15
   oldIdx: i => 3 * i,
   // ---- FORÇA: os inimigos (e as formas) de uma arena são 'enemyPower' vezes o bônus de nível do tanque no nível
   // de desbloqueio dela (levelBonus em core.js: composto, ajustável em "Configurar partida").
   // Com +0,7%/nível o tanque dobra a cada 100 níveis: chega na arena seguinte com a força dos inimigos da anterior.
   // Arena 1 (nv 100): 2 × 2 = 4× · Arena 2 (200): 8× · Arena 5 (500): 64× · Arena 10 (1000): 2048×
-  enemyPower: 2.3,
+  enemyPower: 3,
   power: i => ARENA_CFG.enemyPower * levelBonus(ARENA_CFG.req(i)),
   size: i => WORLD * Math.min(2, 1 + 0.1 * ARENA_CFG.oldIdx(i)),   // lado da arena (cresce até 2× a principal)
   // ---- XP: cada arena cobre 100 níveis, que custam muito XP (100→200 ≈ 9,9 milhões; 500→600 ≈ 346 milhões).
@@ -36,13 +36,16 @@ const ARENA_CFG = {
   bots: i => 10,                                           // tanques-bot na arena
   // ---- inimigos: multiplicadores sobre os valores do editor de inimigos ----
   enemyHp: i => ARENA_CFG.power(i),                        // vida
-  enemyDmg: i => ARENA_CFG.power(i),                       // dano: ao encostar e dos tiros
+  enemyDmg: i => ARENA_CFG.power(i),                       // dano dos tiros (e das auras)
   enemyPen: i => ARENA_CFG.power(i),                       // penetração dos tiros (acompanha o corpo do tanque)
   enemySize: i => Math.min(2.5, 1 + 0.08 * (ARENA_CFG.oldIdx(i) - 1)),   // tamanho (Arena 1 = 1,16× · 2 = 1,4×; para em 2,5×)
   enemySpeed: i => Math.min(1.4, 1 + 0.03 * (ARENA_CFG.oldIdx(i) - 1)),  // velocidade de movimento
+  enemyBSpeed: i => Math.min(1.8, 1 + 0.04 * (ARENA_CFG.oldIdx(i) - 1)), // velocidade dos tiros e drones (Arena 1 = 1,08× · 5 = 1,56×; para em 1,8×: mais rápido atravessaria os alvos)
+  enemyBody: i => ARENA_CFG.power(i),                      // dano de corpo: dano ao encostar no tanque (separado do dano dos tiros)
   enemyXp: i => +ARENA_CFG.xpMul(i).toFixed(3),            // XP ao destruir
   enemyAggro: i => Math.min(2.5, 1 + 0.1 * (ARENA_CFG.oldIdx(i) - 1)),   // distância em que notam um tanque
   enemies: i => 120,                    // inimigos espalhados pela arena ao mesmo tempo
+  safeEntry: 0.2,                       // faixa da entrada (à esquerda) onde inimigos não nascem: 0,2 = o primeiro 1/5 da arena
   rarePow: i => Math.max(0.3, 1 - 0.07 * (ARENA_CFG.oldIdx(i) - 1)),
   // ---- hordas: NÃO aparecem do nada. Quando você atrai inimigos demais (muitos perseguindo você ao mesmo tempo),
   // os outros inimigos em volta ouvem a confusão e vêm juntos, formando uma horda que te segue enquanto for grande ----
@@ -56,8 +59,10 @@ const ARENA_COLORS = ['#22262f', '#1f2a2a', '#2a2330', '#2a2622', '#1f2433', '#2
 const ARENA_ACCENT = ['#9fe7b5', '#5ad1e0', '#b07cff', '#f2c84b', '#4fb3ff', '#ff7a9a', '#8de05a', '#ff9a3c'];
 const ZONES = [];
 // multiplicadores dos inimigos na arena i
-const enemyWeight = (E, i) => E.w > 0 && E.from <= ARENA_CFG.oldIdx(Math.max(1, i)) ? Math.pow(E.w, ARENA_CFG.rarePow(Math.max(1, i))) : 0;   // peso real no sorteio da arena i
-const enemyMul = i => ({ hp: ARENA_CFG.enemyHp(i), dmg: ARENA_CFG.enemyDmg(i), pen: ARENA_CFG.enemyPen(i), size: ARENA_CFG.enemySize(i), speed: ARENA_CFG.enemySpeed(i), xp: ARENA_CFG.enemyXp(i), aggro: ARENA_CFG.enemyAggro(i) });
+// 'from' ("Aparece a partir da arena" no editor) é o número da arena de verdade: from 2 = só da Arena 2 em diante
+const enemyWeight = (E, i) => E.w > 0 && E.from <= Math.max(1, i) ? Math.pow(E.w, ARENA_CFG.rarePow(Math.max(1, i))) : 0;   // peso real no sorteio da arena i
+const enemyMul = i => ({ hp: ARENA_CFG.enemyHp(i), dmg: ARENA_CFG.enemyDmg(i), pen: ARENA_CFG.enemyPen(i), size: ARENA_CFG.enemySize(i), speed: ARENA_CFG.enemySpeed(i), xp: ARENA_CFG.enemyXp(i), aggro: ARENA_CFG.enemyAggro(i),
+  bspeed: ARENA_CFG.enemyBSpeed(i), body: ARENA_CFG.enemyBody(i) });
 function makeZone(i) {
   if (i === 0) return { id: 0, name: 'Arena principal', req: 1, xp: 1, hp: 1, e: enemyMul(1), x: 0, y: 0, size: WORLD, color: COL.bg, grid: COL.grid, portal: '#9fe7b5',
     lastHuman: -1e9, populated: false, nextBot: 0, top: 0 };
@@ -92,7 +97,7 @@ function confine(t, zi) {
   let blocked = null;
   if (t.x > R) {
     const N = zoneById(zi + 1);
-    if (t.isBot || t.level < N.req || t.y < N.y || t.y > N.y + N.size) { t.x = R - 0.5; t.vx = Math.min(0, t.vx); t.kvx = Math.min(0, t.kvx); t.rpx = Math.min(0, t.rpx); if (!t.isBot && t.level < N.req) blocked = N; }
+    if (t.isBot || !MODE().arenas || t.level < N.req || t.y < N.y || t.y > N.y + N.size) { t.x = R - 0.5; t.vx = Math.min(0, t.vx); t.kvx = Math.min(0, t.kvx); t.rpx = Math.min(0, t.rpx); if (!t.isBot && t.level < N.req) blocked = N; }
   } else if (t.x < L) {
     const P = zi > 0 ? ZONES[zi - 1] : null;
     if (!P || t.isBot || t.y < P.y || t.y > P.y + P.size) { t.x = L; t.vx = Math.max(0, t.vx); t.kvx = Math.max(0, t.kvx); t.rpx = Math.max(0, t.rpx); }

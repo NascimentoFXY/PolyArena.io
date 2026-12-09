@@ -141,6 +141,7 @@ function hurt(e, amount, src) {
   if (amount <= 0) return;
   if (e.kind === 'tank' && (e.prot > 0 || e.selfKill || e.god)) return;   // god: modo deus do painel ADM
   const k = src.kind === 'tank' ? src : src.kind === 'bullet' ? src.owner : null;
+  if (e.kind === 'tank' && k && levelShield(e, k)) return;   // auras etc.: proteção por diferença de nível
   // roubo de vida: parte do dano que acerta tanques e formas volta para quem causou
   if (k && k !== e && k.lifesteal > 0 && !k.dead && e.kind !== 'bullet' && e.hp > 0) k.hp = Math.min(k.maxHp, k.hp + Math.min(amount, e.hp) * k.lifesteal);
   e.hp -= amount; e.flash = 4;
@@ -188,12 +189,20 @@ function bulletEscape(bl, body, ox, oy, ov, K) {
     if (Math.abs(d) > BULLET_MAX_DEFLECT) { const a = a0 + Math.sign(d) * BULLET_MAX_DEFLECT; bl.vx = Math.cos(a) * s; bl.vy = Math.sin(a) * s; }
   }
 }
+// Armadilhas: quase imóveis. TRAP_PUSH.bullet = quanto tiros e drones as empurram (0 = nada);
+// TRAP_PUSH.body = quanto tanques, formas e inimigos as empurram (1 = como antes)
+const TRAP_PUSH = { bullet: 0, body: 0.08 };
+const isTrap = e => e.kind === 'bullet' && e.type === 'trap';
 function firstTouch(bl, o) { if (!bl.hit) bl.hit = new Set(); if (bl.hit.has(o.id)) return false; bl.hit.add(o.id); return true; }
 function collide(a, b) {
   if (a.dead || b.dead) return;
   const dx = b.x - a.x, dy = b.y - a.y, rr = a.r + b.r, d2 = dx * dx + dy * dy;
   if (d2 >= rr * rr) return;
   const d = Math.sqrt(d2) || 0.001, nx = dx / d, ny = dy / d, ov = rr - d;
+  if (levelShield(a, b)) {   // nível muito diferente (modos arena): um não machuca o outro, tiros atravessam
+    if (a.kind === 'tank' && b.kind === 'tank') soften(a, b, nx, ny, ov);
+    return;
+  }
   if (a.team === b.team) {
     if (a.kind === 'shape' || (a.type === 'drone' && b.type === 'drone')) push(a, b, nx, ny, ov, 0.05);
     return;
@@ -216,7 +225,7 @@ function collide(a, b) {
   // tiro (projétil/drone/armadilha) encostado num alvo: o alvo só é empurrado conforme BULLET_PUSH (o tiro segue normal)
   const ab = a.kind === 'bullet', bb = b.kind === 'bullet';
   if (ab !== bb) {
-    const fa = ab ? 1 : bulletPushOf(a), fb = bb ? 1 : bulletPushOf(b);
+    const fa = ab ? (isTrap(a) ? TRAP_PUSH.body : 1) : bulletPushOf(a), fb = bb ? (isTrap(b) ? TRAP_PUSH.body : 1) : bulletPushOf(b);
     if (isPlainBullet(a) || isPlainBullet(b)) {   // projétil numa forma: empurra a forma e é empurrado para fora dela
       push(a, b, nx, ny, ov, OVERLAP_PUSH_K, fa, fb);
       if (isPlainBullet(a)) bulletEscape(a, b, -nx, -ny, ov, BULLET_ESCAPE.shape); else bulletEscape(b, a, nx, ny, ov, BULLET_ESCAPE.shape);
@@ -224,7 +233,8 @@ function collide(a, b) {
     else soften(a, b, nx, ny, ov, fa, fb);   // drone/armadilha encostado: sem quique
     return;
   }
-  soften(a, b, nx, ny, ov);   // tanque × tanque, tanque × forma, drone × drone…
+  if (ab && bb) { soften(a, b, nx, ny, ov, isTrap(a) ? TRAP_PUSH.bullet : 1, isTrap(b) ? TRAP_PUSH.bullet : 1); return; }   // tiro × tiro (armadilha não é empurrada)
+  soften(a, b, nx, ny, ov);   // tanque × tanque, tanque × forma…
 }
 function doCollisions() {
   grid.clear();
@@ -285,7 +295,7 @@ function killTank(t) {
   for (const b of bullets) if (b.owner === t && b.type === 'drone') b.dead = true;
   if (t === player) onPlayerDeath();
   else if (t.remote) { if (NET.onRemoteDeath) NET.onRemoteDeath(t); }
-  else if (t.isBot && t.z) Z.nextBot = tick + 300 + (Math.random() * 300 | 0);   // bots das arenas renascem lá mesmo
+  else if (t.isBot && t.z > 0) Z.nextBot = tick + 300 + (Math.random() * 300 | 0);   // bots das arenas renascem lá mesmo
   else if (t.isBot && BOTS_ON && tanks.filter(x => x.isBot && !x.z && x !== t && x.hp > 0).length + respawnQueue.length < MATCH.botCount)
     respawnQueue.push(tick + 180 + (Math.random() * 300 | 0));
 }
@@ -300,6 +310,7 @@ function cleanup() {
     if (!b.dead && b.hp > 0) return true;
     b.dead = true; dying.push({ e: b, t: 0 }); return false;
   });
+  for (const t of tanks) if (t.dom && t.hp <= 0) domCapture(t);   // dominador não morre: muda de time
   compact(tanks, t => { if (t.hp > 0) return true; killTank(t); return false; });
   compact(dying, d => ++d.t < 12);
   compact(respawnQueue, when => { if (tick >= when) { makeBot(botSpawnScore()); return false; } return true; });
@@ -317,12 +328,13 @@ function update() {
   for (const t of tanks) t.droneCount = 0;
   for (const s of shapes) if (s.E) s.droneCount = 0;
   for (const b of bullets) if (b.type === 'drone' && !b.dead) b.owner.droneCount++;
-  for (const t of tanks) { if (t.isBot) botUpdate(t); else if (t.remote) remoteInput(t); else playerInput(t); tankUpdate(t); if (!t.isBot) portalCheck(t); }
+  for (const t of tanks) { if (t.dom) domUpdate(t); else if (t.isBot) botUpdate(t); else if (t.remote) remoteInput(t); else playerInput(t); tankUpdate(t); if (!t.isBot) portalCheck(t); }
   for (const s of shapes) shapeUpdate(s);
   for (const b of bullets) bulletUpdate(b);
   doCollisions();
   auraPass();
   enemyAuras();
+  modeStep();   // bases dos times, rodadas da Dominação, convites
   statQueueStep(player);
   cleanup();
   for (const m of msgs) m.t--;

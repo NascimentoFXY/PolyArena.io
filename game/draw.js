@@ -349,7 +349,7 @@ function render() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   // câmera
   let focus = player && !player.dead ? player : null, fov = 1.3;
-  if (focus) fov = (1 + (growthLevel(focus.level) - 1) * FOV_PER_LEVEL) * C[focus.cls].fov;
+  if (focus) fov = fovMul(focus.level) * C[focus.cls].fov;   // GROWTH_CFG (core.js)
   else if (!player || !player.dead) {
     if (!attractTarget || attractTarget.dead) attractTarget = tanks.slice().sort((a, b) => b.score - a.score)[0];
     focus = attractTarget;
@@ -381,8 +381,9 @@ function render() {
     ctx.stroke();
     if (Z.id) { ctx.strokeStyle = Z.portal; ctx.globalAlpha = 0.35; ctx.lineWidth = 8; ctx.strokeRect(Z.x, Z.y, Z.size, Z.size); ctx.globalAlpha = 1; }
   }
-  for (const Z of ZONES) {   // barreira na entrada de cada arena de nível
-    if (!Z.id || Z.x < x0 - 300 || Z.x > x1 + 300) continue;
+  if (vz <= 0) drawBases();   // bases dos times (arena principal)
+  for (const Z of ZONES) {   // barreira na entrada de cada arena de nível (sem arenas no modo: só a borda do mapa)
+    if (!Z.id || !MODE().arenas || Z.x < x0 - 300 || Z.x > x1 + 300) continue;
     const P = ZONES[Z.id - 1], yA = Math.max(P.y, y0 - 100), yB = Math.min(P.y + P.size, y1 + 100); if (yA >= yB) continue;
     const lock = !playing() || player.level < Z.req, col = lock ? '#ee6b5a' : Z.portal;
     ctx.save();

@@ -53,7 +53,7 @@ SAVE_AT.tanks = (LOADED_TANKS && LOADED_TANKS.savedAt) || 0;
 adoptFile(STORE_KEY, LOCAL_TANKS, TANKS_FILE, LOADED_TANKS);
 try { applyClasses((LOADED_TANKS && LOADED_TANKS.classes) || {}); SETTINGS.uncapped = !!(LOADED_TANKS && LOADED_TANKS.uncapped); } catch (e) { applyClasses({}); }
 try { applyBodies((LOADED_TANKS && LOADED_TANKS.bodies) || {}); } catch (e) { applyBodies({}); }
-MAX_LEVEL = SETTINGS.uncapped ? UNCAPPED_MAX_LEVEL : BASE_MAX_LEVEL;
+MAX_LEVEL = levelCap();
 // dados-tanques.js ainda não existe (ou o navegador tem uma versão mais nova): manda para o arquivo, sem mudar a data
 if (LOADED_TANKS && (!window.POLYTANK_TANKS || LOADED_TANKS !== window.POLYTANK_TANKS)) saveClasses(LOADED_TANKS.savedAt || 1);
 

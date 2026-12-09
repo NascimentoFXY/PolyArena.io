@@ -267,7 +267,8 @@
       clientHandle(JSON.parse(text));
     }
   }
-  $('netHost').onclick = () => { if (ws && ws.readyState === 1) ws.send('#host'); };
+  // hospedar: escolhe o modo antes (os amigos que entrarem jogam nele)
+  $('netHost').onclick = () => { if (ws && ws.readyState === 1) ws.send('#host'); };   // usa o modo escolhido no menu
   $('netJoin').onclick = () => startClient();
   // digitar o código de uma sala = abrir o link dela
   $('netCodeGo').onclick = () => {
@@ -283,7 +284,7 @@
   let deaths = [];
   const toClient = (cid, obj) => { if (ws && ws.readyState === 1) ws.send(cid + '|' + JSON.stringify(obj)); };
   const toAll = obj => { if (ws && ws.readyState === 1) ws.send('*|' + JSON.stringify(obj)); };
-  NET.toClient = toClient;
+  NET.toClient = toClient; NET.toAll = toAll;
   const exportClasses = () => JSON.parse(JSON.stringify(C, (k, v) => k === 'up' ? undefined : v));
 
   function becomeHost(urls) {
@@ -320,13 +321,14 @@
         if (t) return;
         const name = String(m.name || '').slice(0, 16);
         const nt = new Tank(name, false);
-        nt.remote = true; nt.cid = cid; nt.color = COL.enemy; nt.net = null;
+        nt.remote = true; nt.cid = cid; nt.net = null;
+        if (teamsOn()) { if (r && r.team) assignTeam(nt, r.team); } else nt.color = COL.enemy;   // renasce no mesmo time
         const bonus = m.again && r ? respawnScore(r.lastScore) : 0;
         if (bonus > 0) { nt.addScore(bonus); nt.hp = nt.maxHp; }
         tanks.push(nt);
-        remotes.set(cid, { tank: nt, name, admin: r ? !!r.admin : false, lastScore: r ? r.lastScore : 0, born: tick, view: r ? r.view : null });
+        remotes.set(cid, { tank: nt, team: nt.team, name, admin: r ? !!r.admin : false, lastScore: r ? r.lastScore : 0, born: tick, view: r ? r.view : null });
         if (m.v !== GAME_VERSION) msg(`${name || 'Um jogador'} está com outra versão do jogo (${m.v ? 'v' + m.v : 'antiga'}; a sua é v${GAME_VERSION}) — peça para ele recarregar a página`, '#e8cf5c');
-        toClient(cid, { t: 'welcome', v: GAME_VERSION, id: nt.id, classes: exportClasses(), bodies: exportBodies(), uncapped: SETTINGS.uncapped, shapes: SHAPE_T, enemies: ENEMY_T, mode: MATCH.mode, adm: r ? !!r.admin : false });
+        toClient(cid, { t: 'welcome', v: GAME_VERSION, id: nt.id, classes: exportClasses(), bodies: exportBodies(), uncapped: SETTINGS.uncapped, shapes: SHAPE_T, enemies: ENEMY_T, mode: MATCH.mode, gm: GAME_MODE, adm: r ? !!r.admin : false });
         msg((name || 'Tanque sem nome') + ' entrou na partida', '#62dc95');
         updateBadge();
         break;
@@ -336,6 +338,8 @@
         if (t) t.net = m;
         break;
       case 'stat': if (t) t.upgradeStat(m.i | 0); break;
+      case 'invite': if (t) inviteSend(t, +m.to); break;                       // convite de time (Arena com Times)
+      case 'inviteAns': if (t) inviteAnswer(t, +m.from, !!m.ok); break;
       case 'cls': if (t && upgradeOptions(t).includes(m.id)) t.setClass(m.id); break;
       case 'hull': if (t && hullOptions(t).includes(m.id)) t.setHull(m.id); break;
       case 'die': if (t) selfDestruct(t); break;
@@ -385,7 +389,7 @@
   }
   NET.onRemoteDeath = t => {
     const r = remotes.get(t.cid); if (!r) return;
-    r.lastScore = t.score;
+    r.lastScore = t.score; r.team = t.team;
     toClient(t.cid, { t: 'dead', by: t.killerName || '???', score: t.score, level: t.level, cls: t.cls, kills: t.kills, secs: Math.floor((tick - r.born) / 60) });
     updateBadge();
   };
@@ -397,7 +401,7 @@
     if (!remotes.size) { deaths = []; NET.fxNew.length = 0; return; }
     // placar e hexágonos são de cada arena: calculados uma vez por arena que tem alguém
     const lbz = {}, hxz = {};
-    const lbOf = z => lbz[z] || (lbz[z] = leaderboardList(z).map(e => [e.id, e.name, Math.floor(e.score), Math.round(e.x), Math.round(e.y)]));
+    const lbOf = z => lbz[z] || (lbz[z] = leaderboardList(z).map(e => [e.id, e.name, Math.floor(e.score), Math.round(e.x), Math.round(e.y), e.color || 0]));
     const hxOf = z => hxz[z] || (hxz[z] = bigHexes(z).map(s => [Math.round(s.x), Math.round(s.y), s.color]));
     for (const [cid, r] of remotes) {
       const t = r.tank; if (!t) continue;
@@ -406,13 +410,15 @@
       const inV = e => Math.abs(e.x - t.x) < hw + e.r && Math.abs(e.y - t.y) < hh + e.r;
       const k = [], sh = [], bu = [];
       for (const o of tanks) if (inV(o)) k.push([o.id, Math.round(o.x), Math.round(o.y), r2(o.angle), r1(o.vx + o.kvx), r1(o.vy + o.kvy), o.cls,
-        Math.ceil(o.hp), Math.round(o.maxHp), o.level, Math.floor(o.score), r2(o.alpha), o.flash > 0 ? 1 : 0, o.prot > 0 ? 1 : 0, o.name, r1(o.r), o.hull, Array.isArray(o.tAim) ? o.tAim.map(r2) : []]);
+        Math.ceil(o.hp), Math.round(o.maxHp), o.level, Math.floor(o.score), r2(o.alpha), o.flash > 0 ? 1 : 0, o.prot > 0 ? 1 : 0, o.name, r1(o.r), o.hull, Array.isArray(o.tAim) ? o.tAim.map(r2) : [], o.team]);
       // inimigo: [..., maxHp, r, mira de cada elemento (torretas/lançadores)]
       for (const s of shapes) if (inV(s)) sh.push(s.E ? [s.id, -1 - s.en, Math.round(s.x), Math.round(s.y), r2(s.angle), Math.ceil(s.hp), s.flash > 0 ? 1 : 0, Math.round(s.maxHp), r1(s.r),
           s.tAim && s.E.H.slots.length ? s.tAim.map(r2) : 0]
         : [s.id, s.ti, Math.round(s.x), Math.round(s.y), r2(s.angle), Math.ceil(s.hp), s.flash > 0 ? 1 : 0]);
       for (const b of bullets) if (inV(b)) bu.push([b.id, b.owner.id, TYPE_CODE[b.type], Math.round(b.x), Math.round(b.y), r1(b.vx), r1(b.vy), r1(b.r), r2(b.angle), b.flash > 0 ? 1 : 0]);
       const snap = { t: 's', k, sh, bu, lb, hx, d: deaths };
+      if (MODE().dom) snap.dm = domTeams();                                          // times dos 4 dominadores
+      if (MODE().invite && tick % 60 < SNAP_EVERY) snap.ro = rosterList().map(e => [e.id, e.name, e.team]);   // jogadores e times (painel de convites)
       const fxs = NET.fxNew.filter(f => Math.abs(f[0] - t.x) < hw + f[2] && Math.abs(f[1] - t.y) < hh + f[2]);
       if (fxs.length) snap.fx = fxs;
       if (!t.dead) snap.me = { sc: Math.floor(t.score), lv: t.level, st: t.stats, cl: t.cls, pa: t.path, hu: t.hull, hp: t.hullPath, ki: t.kills, af: t.autoFire,
@@ -471,8 +477,11 @@
   function clientHandle(m) {
     if (m.t === 's') applySnap(m);
     else if (m.t === 'msg') msg(m.text, m.color);
+    else if (m.t === 'banner') BANNER = { text: m.text, color: m.color, until: tick + (m.n | 0) };
+    else if (m.t === 'invite') showInvite(m.from, m.fromId, m.team);
     else if (m.t === 'welcome') {
       myId = m.id;
+      if (m.gm && GAME_MODES[m.gm]) GAME_MODE = m.gm;   // o modo é o do host (não muda o escolhido neste navegador)
       NET.admin = !!m.adm;
       if (Array.isArray(m.shapes)) setShapes(m.shapes, m.mode, m.enemies);
       applyClasses(m.classes);                 // não salva: os tanques do host valem só nesta partida
@@ -487,7 +496,6 @@
       hist = []; pend = { x: 0, y: 0 }; p.netInit = false;
       playerStart = tick;
       document.getElementById('menu').classList.add('hidden');
-      document.getElementById('death').classList.add('hidden');
       msg('Conectado à partida online!', '#62dc95');
       if (m.v !== GAME_VERSION) msg(`O host está com outra versão do jogo (${m.v ? 'v' + m.v : 'antiga'}; a sua é v${GAME_VERSION}). Se algo estranhar, recarreguem a página.`, '#e8cf5c');
     }
@@ -543,9 +551,9 @@
       if (e && e !== player) { dying.push({ e: { ...e }, t: 0 }); map.delete(id); }
     }
     syncMap(ents.k, s.k, () => ({ kind: 'tank', kick: [], alpha: 1 }), (t, a) => {
-      const [id, x, y, ang, vx, vy, cls, hp, maxHp, lv, sc, al, fl, pr, name, r, hull, tAim] = a;
+      const [id, x, y, ang, vx, vy, cls, hp, maxHp, lv, sc, al, fl, pr, name, r, hull, tAim, team] = a;
       const own = id === myId;
-      t.id = id; t.team = id;
+      t.id = id; t.team = team !== undefined ? team : id;
       if (own) { t.sx = x; t.sy = y; }
       else { t.tx = x; t.ty = y; t.tvx = vx; t.tvy = vy; t.vx = vx; t.vy = vy; }
       if (!own || C[cls] && C[cls].spin || (own && player.autoSpin)) t.ta = ang;
@@ -553,7 +561,7 @@
       t.cls = C[cls] ? cls : 'recruta'; t.hp = hp; t.maxHp = maxHp; t.level = lv; t.score = sc;
       t.alpha = al; if (fl) t.flash = 3; t.prot = pr ? 30 : 0; t.name = name; t.r = r;
       t.hull = BODIES[hull] ? hull : ''; t.tAim = Array.isArray(tAim) ? tAim : [];
-      t.color = own ? COL.player : COL.enemy;
+      t.color = teamsOn() ? teamColor(t.team) : own ? COL.player : COL.enemy;
     });
     syncMap(ents.sh, s.sh, a => {
       if (a[1] < 0) {   // inimigo das arenas
@@ -568,7 +576,7 @@
     });
     // projéteis e drones de inimigos ficam com a cor do inimigo que atirou (como no host)
     syncMap(ents.bu, s.bu, a => ({ kind: 'bullet', type: CODE_TYPE[a[2]], owner: { alpha: 1 }, flash: 0,
-      color: a[1] === myId ? COL.player : (ents.sh.get(a[1]) && ents.sh.get(a[1]).E ? ents.sh.get(a[1]).color : COL.enemy) }), (e, a) => {
+      color: teamsOn() && ents.k.get(a[1]) ? ents.k.get(a[1]).color : a[1] === myId ? COL.player : (ents.sh.get(a[1]) && ents.sh.get(a[1]).E ? ents.sh.get(a[1]).color : COL.enemy) }), (e, a) => {
       e.id = a[0]; e.tx = a[3]; e.ty = a[4]; e.tvx = a[5]; e.tvy = a[6]; e.r = a[7]; e.ta = a[8]; if (a[9]) e.flash = 3;
     });
     if (s.me && player && !player.dead) {
@@ -580,7 +588,9 @@
       reconcile(s.me);
     }
     if (s.fx) for (const [x, y, r, own] of s.fx) fx.push({ x, y, r, t: 0, color: own === myId ? COL.player : COL.enemy });
-    NET.lb = s.lb.map(([id, name, score, x, y]) => ({ id, name, score, x, y }));
+    NET.lb = s.lb.map(([id, name, score, x, y, color]) => ({ id, name, score, x, y, color: color || undefined }));
+    if (s.dm) NET.dom = s.dm;
+    if (s.ro) NET.roster = s.ro.map(([id, name, team]) => ({ id, name, team }));
     NET.hexes = s.hx;
     tanks.length = 0; for (const t of ents.k.values()) tanks.push(t);
     shapes.length = 0; for (const e of ents.sh.values()) shapes.push(e);
@@ -658,8 +668,8 @@
   };
 
   // botões que mudam de comportamento no cliente
-  const again = document.getElementById('again'), origAgain = again.onclick;
-  again.onclick = () => { if (NET.client) startClient(true); else origAgain(); };
+  const play = document.getElementById('play'), origPlay = play.onclick;
+  play.onclick = () => { if (NET.client) startClient(true); else origPlay(); };   // cliente: renasce na partida do host
   if (window.Editor) {
     const origOpen = Editor.open;
     Editor.open = () => { if (NET.client && !NET.admin) msg('Numa partida online, só o host e os ADMs podem editar os tanques.', '#e8cf5c'); else origOpen(); };
