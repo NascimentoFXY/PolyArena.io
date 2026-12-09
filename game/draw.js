@@ -299,7 +299,7 @@ function drawEntity(e, alpha = 1, sc = 1) {
 }
 function hpBar(e) {
   if (e.hp >= e.maxHp || e.hp <= 0) return;
-  if (e.kind === 'tank' && e.alpha < 0.5) return;
+  // (tanque invisível também mostra a barra quando está ferido: com a vida cheia ela some, como em todos)
   const w = Math.max(40, e.r * 2), x = e.x - w / 2, y = e.y + e.r + 12;
   ctx.fillStyle = '#0b0e15'; ctx.fillRect(x - 2, y - 2, w + 4, 9);
   ctx.fillStyle = '#86e06a'; ctx.fillRect(x, y, w * Math.max(0, e.hp / e.maxHp), 5);
